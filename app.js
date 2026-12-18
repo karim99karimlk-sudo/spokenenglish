@@ -12,7 +12,9 @@ const {
   VOWEL_I_WORDS,
   BACK_VOWEL_SPECS,
   BACK_VOWEL_PAIRS,
+  BACK_LISTEN_PAIRS,
   BACK_VOWEL_WORDS,
+  EXAM_VOWEL_TRANSCRIPTION_WORDS,
   formatDescription,
   getSmartDistractors,
   shuffle
@@ -112,9 +114,11 @@ const state = {
     paperNum: 1,
     ex1: [], // [{ phoneme, answer, result }]
     ex2: [], // [{ item, group, answer, result }]
+    ex3: [], // [{ item, answer, result }] — transcribe ONLY front & back vowels
     submitted: false,
     recordedFirst: false,
-    lastEx2Focus: 0
+    lastEx2Focus: 0,
+    lastEx3Focus: 0
   },
 
   typing: {
@@ -353,7 +357,7 @@ function switchMode(newMode) {
     if (state.exam.ex1.length === 0) {
       initExamPaper(true);
     }
-    kbdHintEl.textContent = "Mock Exam: Tab between answers • Click Submit Exam to grade all 8";
+    kbdHintEl.textContent = "Mock Exam: Tab between answers • Click Submit Exam to grade all 12";
   } else if (newMode === "typing") {
     if (!state.typing.target && !state.typing.finished) {
       initTypingSession();
@@ -409,14 +413,38 @@ function switchMode(newMode) {
 }
 
 // ============================================================
-// MODE 00: MOCK EXAM (Ex 1: 4 Consonants + Ex 2: 4 Learned Vowels)
+// MODE 00: MOCK EXAM (Ex 1: 4 Consonants + Ex 2: 4 Vowels + Ex 3: 4 Transcriptions)
 // ============================================================
+function normalizeExamTranscriptionIpa(raw) {
+  return String(raw || "")
+    .toLowerCase()
+    .replace(/[\s/[\]().,ˈˌ͜͡-]+/g, "")
+    .replace(/:/g, "ː")
+    .replace(/ɡ/g, "g")
+    .replace(/ɹ/g, "r")
+    .replace(/ɪ/g, "i")
+    .replace(/ɛ/g, "e")
+    .replace(/ɑː/g, "aː")
+    .trim();
+}
+
+function gradeExamTranscription(rawInput, item) {
+  const norm = normalizeExamTranscriptionIpa(rawInput);
+  const expectedNorm = normalizeExamTranscriptionIpa(item.ipa);
+  return {
+    ok: norm === expectedNorm,
+    normalized: norm,
+    expected: `[${item.ipa}]`
+  };
+}
+
 function initExamPaper(isFirst = false) {
   const ex = state.exam;
   if (!isFirst) ex.paperNum += 1;
   ex.submitted = false;
   ex.recordedFirst = false;
   ex.lastEx2Focus = 0;
+  ex.lastEx3Focus = 0;
 
   // Exercise 1: 4 random distinct consonants from the 25 learned consonants
   ex.ex1 = shuffle(PHONEMES).slice(0, 4).map(p => ({
@@ -425,7 +453,7 @@ function initExamPaper(isFirst = false) {
     result: null
   }));
 
-  // Exercise 2: 4 random words from the 8 learned vowels (2 front + 2 back, all distinct vowels)
+  // Exercise 2: 4 random words from the 9 learned vowels (2 front + 2 back, all distinct vowels)
   const pickedFrontVowels = shuffle(FRONT_VOWELS).slice(0, 2);
   const pickedBackVowels = shuffle(BACK_VOWEL_IDS).slice(0, 2);
 
@@ -442,6 +470,31 @@ function initExamPaper(isFirst = false) {
   });
 
   ex.ex2 = shuffle([...frontPicks, ...backPicks]);
+  const usedInEx2 = new Set(ex.ex2.map(e => e.item.word.toLowerCase()));
+
+  // Exercise 3: 4 random words to transcribe (2 front vowels + 2 back vowels, ONLY front & back vowels!)
+  const ex3FrontVowels = shuffle(FRONT_VOWELS).slice(0, 2);
+  const ex3BackVowels = shuffle(BACK_VOWEL_IDS).slice(0, 2);
+
+  const ex3FrontPicks = ex3FrontVowels.map(vw => {
+    const pool = EXAM_VOWEL_TRANSCRIPTION_WORDS.filter(
+      w => w.group === "front" && w.vowel === vw && !usedInEx2.has(w.word.toLowerCase())
+    );
+    const pick = pool[Math.floor(Math.random() * pool.length)] ||
+      EXAM_VOWEL_TRANSCRIPTION_WORDS.find(w => w.group === "front" && w.vowel === vw);
+    return { item: pick, answer: "", result: null };
+  });
+
+  const ex3BackPicks = ex3BackVowels.map(vw => {
+    const pool = EXAM_VOWEL_TRANSCRIPTION_WORDS.filter(
+      w => w.group === "back" && w.vowel === vw && !usedInEx2.has(w.word.toLowerCase())
+    );
+    const pick = pool[Math.floor(Math.random() * pool.length)] ||
+      EXAM_VOWEL_TRANSCRIPTION_WORDS.find(w => w.group === "back" && w.vowel === vw);
+    return { item: pick, answer: "", result: null };
+  });
+
+  ex.ex3 = shuffle([...ex3FrontPicks, ...ex3BackPicks]);
 }
 
 function submitExamPaper() {
@@ -460,15 +513,20 @@ function submitExamPaper() {
       : gradeBackVowelTypedAnswer(entry.answer, entry.item);
   });
 
+  ex.ex3.forEach(entry => {
+    entry.result = gradeExamTranscription(entry.answer, entry.item);
+  });
+
   ex.submitted = true;
   ex.recordedFirst = true;
 
   const totalOk =
     ex.ex1.filter(x => x.result && x.result.ok).length +
-    ex.ex2.filter(x => x.result && x.result.ok).length;
+    ex.ex2.filter(x => x.result && x.result.ok).length +
+    ex.ex3.filter(x => x.result && x.result.ok).length;
 
-  if (totalOk === 8) sound.playVictory();
-  else if (totalOk >= 5) sound.playCorrect(3);
+  if (totalOk === 12) sound.playVictory();
+  else if (totalOk >= 8) sound.playCorrect(3);
   else sound.playWrong();
 
   render();
@@ -478,17 +536,25 @@ function renderExam() {
   const ex = state.exam;
   const ex1Ok = ex.submitted ? ex.ex1.filter(x => x.result && x.result.ok).length : 0;
   const ex2Ok = ex.submitted ? ex.ex2.filter(x => x.result && x.result.ok).length : 0;
-  const totalOk = ex1Ok + ex2Ok;
-  const pct = ex.submitted ? Math.round((totalOk / 8) * 100) : null;
+  const ex3Ok = ex.submitted ? ex.ex3.filter(x => x.result && x.result.ok).length : 0;
+  const totalOk = ex1Ok + ex2Ok + ex3Ok;
+  const pct = ex.submitted ? Math.round((totalOk / 12) * 100) : null;
   const allVowelInsertKeys = [...FRONT_VOWELS, ...BACK_VOWEL_IDS];
+
+  const renderEx3ConsKey = sym => {
+    const p = PHONEME_BY_ID[sym];
+    const voiceCls = p ? (p.voicing === "voiced" ? "voiced-key" : "voiceless-key") : "";
+    const titleAttr = p && state.hints ? `title="${escapeHtml(p.symbol)} : ${escapeHtml(formatDescription(p))}"` : "";
+    return `<button type="button" class="ipa-key ${voiceCls}" data-exam3-key="${escapeHtml(sym)}" ${titleAttr}>${escapeHtml(sym)}</button>`;
+  };
 
   stageEl.innerHTML = `
     <div class="hud-bar">
       <div class="hud-stats">
         <div class="stat-chip"><span class="label">Paper</span><span class="value">#${ex.paperNum}</span></div>
-        <div class="stat-chip"><span class="label">Questions</span><span class="value">4 + 4 (8 Total)</span></div>
+        <div class="stat-chip"><span class="label">Questions</span><span class="value">4 + 4 + 4 (12 Total)</span></div>
         ${ex.submitted ? `
-          <div class="stat-chip streak"><span class="label">Score</span><span class="value">${totalOk} / 8 (${pct}%)</span></div>
+          <div class="stat-chip streak"><span class="label">Score</span><span class="value">${totalOk} / 12 (${pct}%)</span></div>
         ` : ""}
       </div>
       <div class="hud-actions">
@@ -500,14 +566,15 @@ function renderExam() {
       <div class="exam-score-bar">
         <div>
           <div class="prompt-kicker">Exam Graded</div>
-          <div class="exam-score-big">${totalOk} / 8 &nbsp;(${pct}%)</div>
+          <div class="exam-score-big">${totalOk} / 12 &nbsp;(${pct}%)</div>
           <div style="font-size:0.84rem;color:var(--text-muted);margin-top:2px;">
-            Exercise 1 (Consonants): <strong>${ex1Ok} / 4</strong> &nbsp;•&nbsp;
-            Exercise 2 (Vowels): <strong>${ex2Ok} / 4</strong>
+            Ex 1 (Consonants): <strong>${ex1Ok}/4</strong> &nbsp;•&nbsp;
+            Ex 2 (Quality &amp; Qty): <strong>${ex2Ok}/4</strong> &nbsp;•&nbsp;
+            Ex 3 (Transcribe): <strong>${ex3Ok}/4</strong>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          ${totalOk < 8 ? `<button class="btn btn-sm" id="examRecheckTopBtn">Re-check Edited Answers</button>` : ""}
+          ${totalOk < 12 ? `<button class="btn btn-sm" id="examRecheckTopBtn">Re-check Edited Answers</button>` : ""}
           <button class="btn btn-primary btn-sm" id="examNextPaperTopBtn">New Random Exam →</button>
         </div>
       </div>
@@ -648,13 +715,115 @@ function renderExam() {
         </div>
       </section>
 
+      <!-- Exercise 3: Transcribe (ONLY Front & Back Vowels) -->
+      <section class="exam-section">
+        <div class="exam-section-head">
+          <h2>
+            <span class="exam-num-badge">Exercise 3</span>
+            Transcribe the following words (front &amp; back vowels only)
+          </h2>
+          <p class="exam-instruction">
+            Click a box and use the on-screen IPA keyboard below (or type directly). e.g. <code>geese → [gi:s]</code>, <code>car → [ka:]</code>
+          </p>
+        </div>
+
+        <div class="exam-item-list">
+          ${ex.ex3.map((entry, idx) => {
+            const r = entry.result;
+            const itemCls = ex.submitted ? (r.ok ? "exam-item is-ok" : "exam-item is-bad") : "exam-item";
+            const inpCls = ex.submitted ? (r.ok ? "exam-input is-ok" : "exam-input is-bad") : "exam-input";
+            return `
+              <div class="${itemCls}">
+                <div class="exam-item-row">
+                  <div class="exam-prompt-token">
+                    <span class="idx-dot">${idx + 1}.</span>
+                    <span>${escapeHtml(entry.item.word)}</span>
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      style="width:28px;height:28px;font-size:0.78rem;"
+                      data-exam-speak3="${idx}"
+                      title="Hear pronunciation"
+                    >🔊</button>
+                  </div>
+                  <input
+                    type="text"
+                    class="${inpCls}"
+                    data-exam-ex3="${idx}"
+                    value="${escapeHtml(entry.answer)}"
+                    placeholder="[IPA transcription...]"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    ${ex.submitted && r.ok ? "readonly" : ""}
+                  />
+                </div>
+                ${ex.submitted ? `
+                  <div class="exam-correction ${r.ok ? "ok" : "bad"}">
+                    <div>
+                      <strong>${r.ok ? "✓ Correct:" : "✗ Answer:"}</strong>
+                      ${escapeHtml(entry.item.word)} → <span class="ipa-inline">[${escapeHtml(entry.item.ipa)}]</span>
+                      <span style="opacity:0.85;margin-left:6px;">(${escapeHtml(entry.item.note)})</span>
+                    </div>
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        <div class="ipa-keyboard" style="max-width:100%;" aria-label="Mock Exam Exercise 3 On-Screen IPA Keyboard">
+          <div class="kb-section">
+            <div class="kb-section-title">
+              <span>Learned Vowels Only (4 Front + 5 Back)</span>
+              <span>Click any key to insert into focused Ex 3 box</span>
+            </div>
+            <div class="kb-row">
+              <span class="kb-row-label">Front Vowels</span>
+              <div class="kb-keys">
+                ${FRONT_VOWELS.map(vw => `<button type="button" class="ipa-key vowel-key" data-exam3-key="${escapeHtml(vw)}">${escapeHtml(vw)}</button>`).join("")}
+              </div>
+            </div>
+            <div class="kb-row">
+              <span class="kb-row-label">Back Vowels</span>
+              <div class="kb-keys">
+                ${BACK_VOWEL_IDS.map(vw => `<button type="button" class="ipa-key vowel-key" data-exam3-key="${escapeHtml(vw)}">${escapeHtml(vw)}</button>`).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="kb-section" style="padding-top:8px;border-top:1px solid var(--border);">
+            <div class="kb-section-title">
+              <span>Consonants (25)</span>
+              <span>Amber = voiceless • Teal = voiced</span>
+            </div>
+            ${IPA_KEYBOARD.consonantRows.map(row => `
+              <div class="kb-row">
+                <span class="kb-row-label">${escapeHtml(row.label)}</span>
+                <div class="kb-keys">
+                  ${row.keys.map(renderEx3ConsKey).join("")}
+                </div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="kb-action-bar">
+            <div class="kb-action-group">
+              <button type="button" class="ipa-key action-key" id="exam3BsBtn">⌫ Backspace</button>
+              <button type="button" class="ipa-key action-key danger" id="exam3ClearBtn">Clear</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div class="exam-actions-bar">
         <div style="font-size:0.84rem;color:var(--text-muted);">
           ${ex.submitted
-            ? (totalOk === 8
-              ? "Perfect 8/8! Generate a fresh exam paper whenever you're ready."
+            ? (totalOk === 12
+              ? "Perfect 12/12! Generate a fresh exam paper whenever you're ready."
               : "Edit any red answers and click <strong>Re-check Exam</strong> to practice fixing them.")
-            : "Fill in all 8 answers, then click <strong>Submit Exam</strong> to grade."}
+            : "Fill in all 12 answers, then click <strong>Submit Exam</strong> to grade."}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;">
           <button type="button" class="btn" id="examResetBottomBtn">New Exam Paper</button>
@@ -712,6 +881,79 @@ function renderExam() {
       const entry = state.exam.ex2[idx];
       if (!entry) return;
       speakWord(entry.item.word, 0.88, entry.group === "back" ? "en-GB" : "en-US");
+    });
+  });
+
+  // Wire Exercise 3 inputs + on-screen IPA keyboard
+  const ex3Inputs = Array.from(stageEl.querySelectorAll("[data-exam-ex3]"));
+  ex3Inputs.forEach(inp => {
+    const idx = Number(inp.dataset.examEx3);
+    inp.addEventListener("focus", () => {
+      state.exam.lastEx3Focus = idx;
+    });
+    inp.addEventListener("input", e => {
+      state.exam.ex3[idx].answer = e.target.value;
+    });
+  });
+
+  const getActiveEx3 = () => ex3Inputs[state.exam.lastEx3Focus] || ex3Inputs.find(el => !el.readOnly);
+
+  stageEl.querySelectorAll("[data-exam3-key]").forEach(btn => {
+    btn.addEventListener("mousedown", e => e.preventDefault());
+    btn.addEventListener("click", () => {
+      const target = getActiveEx3();
+      if (!target || target.readOnly) return;
+      const idx = Number(target.dataset.examEx3);
+      const txt = btn.dataset.exam3Key;
+      const start = target.selectionStart ?? target.value.length;
+      const end = target.selectionEnd ?? target.value.length;
+      target.value = target.value.slice(0, start) + txt + target.value.slice(end);
+      state.exam.ex3[idx].answer = target.value;
+      const pos = start + txt.length;
+      target.focus();
+      target.setSelectionRange(pos, pos);
+      sound.playTick();
+    });
+  });
+
+  const ex3BsBtn = document.getElementById("exam3BsBtn");
+  ex3BsBtn.addEventListener("mousedown", e => e.preventDefault());
+  ex3BsBtn.addEventListener("click", () => {
+    const target = getActiveEx3();
+    if (!target || target.readOnly) return;
+    const idx = Number(target.dataset.examEx3);
+    const s = target.selectionStart ?? target.value.length;
+    const end = target.selectionEnd ?? target.value.length;
+    if (s !== end) {
+      target.value = target.value.slice(0, s) + target.value.slice(end);
+      target.setSelectionRange(s, s);
+    } else if (s > 0) {
+      target.value = target.value.slice(0, s - 1) + target.value.slice(end);
+      target.setSelectionRange(s - 1, s - 1);
+    }
+    state.exam.ex3[idx].answer = target.value;
+    target.focus();
+    sound.playTick();
+  });
+
+  const ex3ClearBtn = document.getElementById("exam3ClearBtn");
+  ex3ClearBtn.addEventListener("mousedown", e => e.preventDefault());
+  ex3ClearBtn.addEventListener("click", () => {
+    const target = getActiveEx3();
+    if (!target || target.readOnly) return;
+    const idx = Number(target.dataset.examEx3);
+    target.value = "";
+    state.exam.ex3[idx].answer = "";
+    target.focus();
+    sound.playTick();
+  });
+
+  stageEl.querySelectorAll("[data-exam-speak3]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.examSpeak3);
+      const entry = state.exam.ex3[idx];
+      if (!entry) return;
+      speakWord(entry.item.word, 0.88, entry.item.group === "back" ? "en-GB" : "en-US");
     });
   });
 
@@ -1572,7 +1814,7 @@ function renderTranscribe() {
 // ============================================================
 const FRONT_VOWELS = ["i:", "i", "e", "æ"];
 const VOWEL_QUANTITIES = ["long", "short"];
-const VOWEL_HEIGHTS = ["close", "half-close", "mid", "open"];
+const VOWEL_HEIGHTS = ["close", "half-close", "open-mid", "open"];
 const VOWEL_BACKNESSES = ["front", "central", "back"];
 const VOWEL_ROUNDINGS = ["unrounded", "rounded"];
 
@@ -2518,9 +2760,9 @@ function bindVowelSubTabs() {
 }
 
 // ============================================================
-// MODE 0D: BACK VOWELS /uː/ · /ʊ/ · /ɔː/ · /ɒ/
+// MODE 0D: BACK VOWELS /uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]
 // ============================================================
-const BACK_VOWEL_IDS = ["uː", "ʊ", "ɔː", "ɒ"];
+const BACK_VOWEL_IDS = ["uː", "ʊ", "ɔː", "ɒ", "a:"];
 const BACK_BUILD_ROWS = [
   { key: "selSymbol", label: "1. Phonetic Symbol", options: BACK_VOWEL_IDS, isIpa: true },
   { key: "selQuantity", label: "2. Quantity (Length)", options: VOWEL_QUANTITIES, isIpa: false },
@@ -2538,24 +2780,26 @@ function backVowelLabel(vw) {
   if (vw === "uː") return "/uː/ long";
   if (vw === "ʊ") return "/ʊ/ short";
   if (vw === "ɔː") return "/ɔː/ long";
-  return "/ɒ/ short";
+  if (vw === "ɒ") return "/ɒ/ short";
+  return "[a:] long";
 }
 
 function backVowelClass(vw) {
   if (vw === "uː") return "long";
   if (vw === "ʊ") return "short";
   if (vw === "ɔː") return "mid";
-  return "low";
+  if (vw === "ɒ") return "low";
+  return "open-unrounded";
 }
 
 function updateBackVowelKbdHint() {
   const sm = state.backVowels.subMode;
   if (sm === "sort") {
-    kbdHintEl.textContent = "Shortcuts: ← / → / Tab select • Enter confirm & next • 1–4 instant • Space hear";
+    kbdHintEl.textContent = "Shortcuts: ← / → / Tab select • Enter confirm & next • 1–5 instant • Space hear";
   } else if (sm === "build") {
     kbdHintEl.textContent = "Shortcuts: ← / → pick • Tab / ↓ next row • Enter check & next • Space hear";
   } else if (sm === "type") {
-    kbdHintEl.textContent = "Type symbol + quality + quantity (e.g. [ɔː]: mid back rounded long) • Enter check / next";
+    kbdHintEl.textContent = "Type symbol + quality + quantity (e.g. [a:]: open back unrounded long) • Enter check / next";
   } else if (sm === "listen") {
     kbdHintEl.textContent = "Shortcuts: ← / → / Tab select • Enter confirm & next • 1–2 instant • Space replay";
   } else {
@@ -2574,11 +2818,12 @@ function gradeBackVowelTypedAnswer(rawInput, item) {
   const wordRegex = new RegExp(`^${item.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b\\s*`, "i");
   working = working.replace(wordRegex, "").trim();
 
-  // 1. Extract Phonetic Symbol ([uː], [ʊ], [ɔː], [ɒ])
+  // 1. Extract Phonetic Symbol ([uː], [ʊ], [ɔː], [ɒ], [a:] / [ɑː])
   let foundSymbol = null;
   const symPatterns = [
     { id: "uː", regex: /(?:\[|\/)?u(?:ː|:)(?:\]|\/)?(?=\s|:|,|$)/i },
     { id: "ɔː", regex: /(?:\[|\/)?ɔ(?:ː|:)(?:\]|\/)?(?=\s|:|,|$)/i },
+    { id: "a:", regex: /(?:\[|\/)?(?:a|ɑ)(?:ː|:)(?:\]|\/)?(?=\s|:|,|$)/i },
     { id: "ʊ", regex: /(?:\[|\/)?ʊ(?:\]|\/)?(?=\s|:|,|$)/i },
     { id: "ɒ", regex: /(?:\[|\/)?ɒ(?:\]|\/)?(?=\s|:|,|$)/i }
   ];
@@ -2642,6 +2887,9 @@ function gradeBackVowelTypedAnswer(rawInput, item) {
   if (/\bunrounded\b/i.test(working)) {
     foundRounding = "unrounded";
     working = working.replace(/\bunrounded\b/i, " ").replace(/\s+/g, " ").trim();
+  } else if (/\bspread\b/i.test(working)) {
+    foundRounding = "unrounded";
+    working = working.replace(/\bspread\b/i, " ").replace(/\s+/g, " ").trim();
   } else if (/\brounded\b/i.test(working)) {
     foundRounding = "rounded";
     working = working.replace(/\brounded\b/i, " ").replace(/\s+/g, " ").trim();
@@ -2696,10 +2944,20 @@ function initBackVowelDeckSession(customIndices = null) {
   let indices;
   if (customIndices && customIndices.length > 0) {
     indices = shuffle(customIndices);
+  } else if (bv.subMode === "build") {
+    // 4 words per round for Build: pick 4 distinct back vowels (1 random word each)
+    const chosenVowels = shuffle(BACK_VOWEL_IDS).slice(0, VOWEL_BUILD_ROUND_LIMIT);
+    const picked = chosenVowels.map(vw => {
+      const matching = [];
+      BACK_VOWEL_WORDS.forEach((w, idx) => {
+        if (w.vowel === vw) matching.push(idx);
+      });
+      return matching[Math.floor(Math.random() * matching.length)];
+    });
+    indices = shuffle(picked);
   } else {
-    // 4 words per round for Build (2 /uː/ + 2 /ʊ/), 40 words for Sort & Type (20 /uː/ + 20 /ʊ/)
-    const limit = bv.subMode === "build" ? VOWEL_BUILD_ROUND_LIMIT : SESSION_WORD_LIMIT;
-    const perVowel = Math.max(1, Math.floor(limit / BACK_VOWEL_IDS.length));
+    // Balanced 40-word session for Sort & Type: 8 random words per each of the 5 back vowels
+    const perVowel = Math.max(1, Math.floor(SESSION_WORD_LIMIT / BACK_VOWEL_IDS.length));
     const picked = BACK_VOWEL_IDS.flatMap(vw => {
       const matching = [];
       BACK_VOWEL_WORDS.forEach((w, idx) => {
@@ -2846,7 +3104,7 @@ function submitBackVowelTyped(rawValue) {
 function nextBackVowelListenRound(autoPlay = false) {
   const bv = state.backVowels;
   const prevWord = bv.listenRound ? bv.listenRound.options[bv.listenRound.answerIdx].word : null;
-  const pool = BACK_VOWEL_PAIRS.filter(
+  const pool = BACK_LISTEN_PAIRS.filter(
     p => p.long.word !== prevWord && p.short.word !== prevWord
   );
   const pair = pool[Math.floor(Math.random() * pool.length)];
@@ -2956,7 +3214,7 @@ function renderBackVowels() {
   const subNavHtml = `
     <div class="submode-bar" role="tablist" aria-label="Back Vowel Exercise Type">
       <button class="submode-pill ${bv.subMode === "sort" ? "active" : ""}" data-bvowel-sub="sort">
-        1. Sort /uː/ · /ʊ/ · /ɔː/ · /ɒ/
+        1. Sort /uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]
       </button>
       <button class="submode-pill ${bv.subMode === "build" ? "active" : ""}" data-bvowel-sub="build">
         2. Quality &amp; Quantity (Build)
@@ -2980,7 +3238,7 @@ function renderBackVowels() {
     stageEl.innerHTML = `
       ${subNavHtml}
       <div class="summary-panel">
-        <div class="prompt-kicker">Back Vowels (/uː/ · /ʊ/ · /ɔː/ · /ɒ/) Complete</div>
+        <div class="prompt-kicker">Back Vowels (/uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]) Complete</div>
         <div class="summary-score">${acc}%</div>
         <div class="summary-grid">
           <div class="stat-chip"><span class="label">1st-Try Correct</span><span class="value">${bv.correctCount} / ${bv.answeredCount}</span></div>
@@ -3070,7 +3328,7 @@ function renderBackVowels() {
         ` : ""}
       </div>
 
-      <div class="vowel-choice-grid">
+      <div class="vowel-choice-grid five-col">
         <button class="${btnCls("uː", 0)}" data-bvowel-pick="uː" ${answered ? "disabled" : ""}>
           <span class="key-badge">1</span>
           <span class="vowel-sym">/uː/</span>
@@ -3084,12 +3342,17 @@ function renderBackVowels() {
         <button class="${btnCls("ɔː", 2)}" data-bvowel-pick="ɔː" ${answered ? "disabled" : ""}>
           <span class="key-badge">3</span>
           <span class="vowel-sym">/ɔː/</span>
-          <span class="vowel-desc">Long mid (<em>port</em>)</span>
+          <span class="vowel-desc">Long open-mid (<em>port</em>)</span>
         </button>
         <button class="${btnCls("ɒ", 3)}" data-bvowel-pick="ɒ" ${answered ? "disabled" : ""}>
           <span class="key-badge">4</span>
           <span class="vowel-sym">/ɒ/</span>
-          <span class="vowel-desc">Short open (<em>pot</em>)</span>
+          <span class="vowel-desc">Short open rounded (<em>pot</em>)</span>
+        </button>
+        <button class="${btnCls("a:", 4)}" data-bvowel-pick="a:" ${answered ? "disabled" : ""}>
+          <span class="key-badge">5</span>
+          <span class="vowel-sym">[a:]</span>
+          <span class="vowel-desc">Long open unrounded (<em>car</em>)</span>
         </button>
       </div>
 
@@ -3143,8 +3406,8 @@ function renderBackVowels() {
       <div class="prompt-card">
         <div class="prompt-kicker">Back Vowels — Symbol, Quality &amp; Quantity</div>
         <p class="exam-instruction">
-          Determine the phonetic symbol (<code>[uː]</code>, <code>[ʊ]</code>, <code>[ɔː]</code>, or <code>[ɒ]</code>) and state its <strong>quality</strong> and <strong>quantity</strong>.
-          e.g. <code>port &gt; [ɔː]: mid back rounded (long)</code>
+          Determine the phonetic symbol (<code>[uː]</code>, <code>[ʊ]</code>, <code>[ɔː]</code>, <code>[ɒ]</code>, or <code>[a:]</code>) and state its <strong>quality</strong> and <strong>quantity</strong>.
+          e.g. <code>car &gt; [a:]: open back unrounded (long)</code>
         </p>
         <div class="word-hero-row">
           <div class="word-hero">${escapeHtml(item.word)}</div>
@@ -3214,8 +3477,8 @@ function renderBackVowels() {
       <div class="prompt-card">
         <span class="no-hint-pill">Back Vowels • Free Recall</span>
         <p class="exam-instruction">
-          Determine the phonetic symbol (<code>[uː]</code>, <code>[ʊ]</code>, <code>[ɔː]</code>, or <code>[ɒ]</code>) and state its <strong>quality</strong> and <strong>quantity</strong>.
-          e.g. <code>port &gt; [ɔː]: mid back rounded (long)</code>
+          Determine the phonetic symbol (<code>[uː]</code>, <code>[ʊ]</code>, <code>[ɔː]</code>, <code>[ɒ]</code>, or <code>[a:]</code>) and state its <strong>quality</strong> and <strong>quantity</strong>.
+          e.g. <code>car &gt; [a:]: open back unrounded (long)</code>
         </p>
         <div class="word-hero-row">
           <div class="word-hero">${escapeHtml(item.word)}</div>
@@ -3301,7 +3564,7 @@ function renderBackVowels() {
 
     bodyHtml = `
       <div class="prompt-card">
-        <div class="prompt-kicker">Back Vowels — Listen &amp; Pick (/uː/ vs /ʊ/ · /ɔː/ vs /ɒ/)</div>
+        <div class="prompt-kicker">Back Vowels — Listen &amp; Pick (/uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:])</div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:6px 0;">
           <button type="button" class="listen-hero-btn" id="bvListenPlayBtn">
             🔊 Play Word
@@ -3355,7 +3618,7 @@ function renderBackVowels() {
 
     bodyHtml = `
       <div class="prompt-card">
-        <div class="prompt-kicker">Odd One Out — /uː/ · /ʊ/ · /ɔː/ · /ɒ/</div>
+        <div class="prompt-kicker">Odd One Out — /uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]</div>
         <div style="font-size:1.2rem;font-weight:700;color:#fff;">
           3 words share the same back vowel. Pick the <strong>1 word</strong> with the different vowel!
         </div>
@@ -4688,9 +4951,9 @@ window.addEventListener("keydown", e => {
     if (bv.subMode === "sort" && !bv.finished) {
       if (bv.chosen === null) {
         if (e.key === "ArrowRight" || (e.key === "Tab" && !e.shiftKey)) {
-          moveFocus(1, 4);
+          moveFocus(1, 5);
         } else if (e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey)) {
-          moveFocus(-1, 4);
+          moveFocus(-1, 5);
         } else if (e.key === "Enter") {
           e.preventDefault();
           answerBackVowelSort(BACK_VOWEL_IDS[bv.focusIdx] || "uː");
@@ -4702,6 +4965,8 @@ window.addEventListener("keydown", e => {
           answerBackVowelSort("ɔː");
         } else if (e.key === "4") {
           answerBackVowelSort("ɒ");
+        } else if (e.key === "5") {
+          answerBackVowelSort("a:");
         } else if (e.key === " " && bv.target) {
           e.preventDefault();
           speakWord(bv.target.word, 0.88, "en-GB");
@@ -4826,6 +5091,6 @@ window.addEventListener("keydown", e => {
 syncTopbarControls();
 updateGlobalMasteryUI();
 initExamPaper(true);
-kbdHintEl.textContent = "Mock Exam: Tab between answers • Click Submit Exam to grade all 8";
+kbdHintEl.textContent = "Mock Exam: Tab between answers • Click Submit Exam to grade all 12";
 render();
 })();

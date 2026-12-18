@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Back Vowels Step-by-Step — [uː] · [ʊ] · [ɔː] · [ɒ] · [a:]</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .bv-nav {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .bv-ref-drawer {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border-strong);
+      animation: fadeSlideIn 0.18s ease;
+    }
+    .bv-ref-card {
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .bv-ref-card .sym {
+      font-family: var(--font-ipa);
+      font-size: 1.45rem;
+      font-weight: 800;
+    }
+    .bv-ref-card.long .sym { color: #99f6e4; }
+    .bv-ref-card.short .sym { color: #fed7aa; }
+    .bv-ref-card.mid .sym { color: #ddd6fe; }
+    .bv-ref-card.low .sym { color: #fbcfe8; }
+    .bv-ref-card.open-unrounded .sym { color: #bae6fd; }
+    .bv-ref-card .qual { font-size: 0.8rem; font-weight: 700; color: #fff; }
+    .bv-ref-card .qty { font-size: 0.75rem; color: var(--text-muted); }
+
+    /* Step 1: Visual Height Ladder */
+    .rule-banner {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .rule-card {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rule-card strong {
+      font-size: 0.88rem;
+      color: #fff;
+    }
+    .rule-card p {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .ladder-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ladder-card {
+      display: grid;
+      grid-template-columns: 92px 1fr auto;
+      align-items: center;
+      gap: 16px;
+      padding: 15px 18px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border-strong);
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .ladder-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent-bright);
+    }
+    .ladder-sym {
+      width: 78px;
+      height: 66px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-ipa);
+      font-size: 1.85rem;
+      font-weight: 800;
+      border: 1px solid var(--border-strong);
+    }
+    .ladder-sym.long { background: var(--voiced-bg); border-color: var(--voiced-border); color: #99f6e4; }
+    .ladder-sym.short { background: var(--voiceless-bg); border-color: var(--voiceless-border); color: #fed7aa; }
+    .ladder-sym.mid { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.45); color: #ddd6fe; }
+    .ladder-sym.low { background: rgba(244, 114, 182, 0.14); border-color: rgba(244, 114, 182, 0.45); color: #fbcfe8; }
+    .ladder-sym.open-unrounded { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+
+    .ladder-info h3 {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #fff;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .ladder-tag {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border: 1px solid var(--border-strong);
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.7);
+    }
+    .ladder-tag.unrounded-special {
+      border-color: rgba(56, 189, 248, 0.6);
+      background: rgba(56, 189, 248, 0.18);
+      color: #bae6fd;
+    }
+    .ladder-info p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .ladder-words {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .word-audio-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .word-audio-chip:hover {
+      border-color: var(--accent-bright);
+      background: var(--surface-hover);
+    }
+    .word-audio-chip span.ipa-small {
+      font-family: var(--font-ipa);
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Step 2 Pair Cards */
+    .pair-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .pair-card-btn {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--surface-strong);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .pair-card-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    .pair-card-btn.active {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: var(--accent-bright);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
+    }
+    .pair-card-btn .pair-title {
+      font-family: var(--font-ipa);
+      font-size: 1.05rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pair-card-btn .pair-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .done-badge {
+      font-family: var(--font-ui);
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      color: #a7f3d0;
+    }
+
+    .nav-back-link { text-decoration: none; }
+
+    @media (max-width: 980px) {
+      .bv-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .bv-ref-drawer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rule-banner, .pair-picker-grid { grid-template-columns: 1fr; }
+      .ladder-card { grid-template-columns: 1fr; text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">[uː]</div>
+        <div class="brand-text">
+          <h1>Back Vowels — Step-by-Step</h1>
+          <p>[uː] · [ʊ] · [ɔː] · [ɒ] · [a:] — Guided Mastery Ladder</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <a class="icon-toggle nav-back-link" href="./index.html" title="Return to main Phoneme Forge studio">
+          <span class="toggle-icon">←</span>
+          <span class="toggle-label"><strong>Main Studio</strong></span>
+        </a>
+
+        <a class="icon-toggle nav-back-link" href="./front-vowels.html" title="Switch to Front Vowels page">
+          <span class="toggle-icon">📄</span>
+          <span class="toggle-label"><strong>Front Vowels</strong></span>
+        </a>
+
+        <button class="icon-toggle off" id="bvRefToggleBtn" type="button" title="Toggle quick back vowels cheat sheet">
+          <span class="toggle-icon">📖</span>
+          <span class="toggle-label">Cheat Sheet: <strong id="bvRefLabel">HIDE</strong></span>
+        </button>
+
+        <button class="icon-btn" id="bvMuteBtn" type="button" aria-label="Toggle sound" title="Toggle sound effects">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Cheat Sheet -->
+    <section class="bv-ref-drawer" id="bvRefDrawer" hidden aria-label="Back Vowels Cheat Sheet">
+      <div class="bv-ref-card long">
+        <span class="sym">[uː]</span>
+        <span class="qual">close back rounded</span>
+        <span class="qty"><strong>long</strong> • <em>fool, food, blue</em></span>
+      </div>
+      <div class="bv-ref-card short">
+        <span class="sym">[ʊ]</span>
+        <span class="qual">half-close back rounded</span>
+        <span class="qty"><strong>short</strong> • <em>full, foot, book</em></span>
+      </div>
+      <div class="bv-ref-card mid">
+        <span class="sym">[ɔː]</span>
+        <span class="qual">open-mid back rounded</span>
+        <span class="qty"><strong>long</strong> • <em>port, door, law</em></span>
+      </div>
+      <div class="bv-ref-card low">
+        <span class="sym">[ɒ]</span>
+        <span class="qual">open back rounded</span>
+        <span class="qty"><strong>short</strong> • <em>pot, hot, dog</em></span>
+      </div>
+      <div class="bv-ref-card open-unrounded">
+        <span class="sym">[a:]</span>
+        <span class="qual">open back <u>unrounded</u></span>
+        <span class="qty"><strong>long</strong> • <em>car, father, heart</em></span>
+      </div>
+    </section>
+
+    <!-- 5-Step Guided Navigation -->
+    <nav class="bv-nav" role="tablist" aria-label="Back Vowels Step-by-Step">
+      <button class="mode-tab active" data-bv-step="learn" role="tab" aria-selected="true">
+        <span class="tab-icon">🪜</span>
+        <span class="tab-copy">
+          <strong>Step 1: Learn</strong>
+          <small>Height Ladder &amp; Rules</small>
+        </span>
+      </button>
+
+      <button class="mode-tab" data-bv-step="pairs" role="tab" aria-selected="false">
+        <span class="tab-icon">⚖️</span>
+        <span class="tab-copy">
+          <strong>Step 2: Pairs</strong>
+          <small>Master 2 at a time</small>
+        </span>
+      </button>
+
+      <button class="mode-tab" data-bv-step="ex1" role="tab" aria-selected="false">
+        <span class="tab-icon">1️⃣</span>
+        <span class="tab-copy">
+          <strong>Step 3: Ex 1</strong>
+          <small>Quality &amp; Quantity</small>
+        </span>
+      </button>
+
+      <button class="mode-tab" data-bv-step="ex2" role="tab" aria-selected="false">
+        <span class="tab-icon">2️⃣</span>
+        <span class="tab-copy">
+          <strong>Step 4: Ex 2</strong>
+          <small>Transcribe + IPA Keys</small>
+        </span>
+      </button>
+
+      <button class="mode-tab" data-bv-step="sheet" role="tab" aria-selected="false">
+        <span class="tab-icon">📝</span>
+        <span class="tab-copy">
+          <strong>Step 5: Exam</strong>
+          <small>Ex 1 (5) + Ex 2 (5)</small>
+        </span>
+      </button>
+    </nav>
+
+    <!-- Main Stage -->
+    <main class="stage" id="bvStage" aria-live="polite"></main>
+
+    <!-- Footer Legend -->
+    <footer class="footer-bar">
+      <div class="legend-group">
+        <span class="legend-chip voiced"><span class="swatch"></span> Long (3): [uː] · [ɔː] · [a:]</span>
+        <span class="legend-chip voiceless"><span class="swatch"></span> Short (2): [ʊ] · [ɒ] &nbsp;•&nbsp; Only [a:] is unrounded</span>
+      </div>
+      <div class="kbd-hint" id="bvKbdHint">Start at Step 1 to hear &amp; feel each vowel, then work through Steps 2–5</div>
+    </footer>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./back-vowels.js"></script>
+</body>
+</html>

@@ -1446,6 +1446,11 @@ body {
   max-width: 720px;
 }
 
+.vowel-choice-grid.five-col {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 1020px;
+}
+
 .vowel-btn {
   position: relative;
   display: flex;
@@ -1488,6 +1493,11 @@ body {
   box-shadow: 0 8px 24px rgba(244, 114, 182, 0.22);
 }
 
+.vowel-btn.open-unrounded-vowel:hover:not(:disabled) {
+  border-color: #38bdf8;
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.22);
+}
+
 .vowel-btn .key-badge {
   position: absolute;
   top: 10px;
@@ -1525,6 +1535,10 @@ body {
 
 .vowel-btn.low-vowel .vowel-sym {
   color: #fbcfe8;
+}
+
+.vowel-btn.open-unrounded-vowel .vowel-sym {
+  color: #bae6fd;
 }
 
 .vowel-btn .vowel-desc {
@@ -1618,6 +1632,11 @@ body {
 .contrast-chip.low {
   border-color: rgba(244, 114, 182, 0.5);
   color: #fbcfe8;
+}
+
+.contrast-chip.open-unrounded {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
 }
 
 /* Vowel Quality & Quantity Builder + Exam Prompt */

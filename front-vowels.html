@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Front Vowels — [i:] · [i] · [e] · [æ] Exercises</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .fv-nav {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .fv-ref-drawer {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border-strong);
+      animation: fadeSlideIn 0.18s ease;
+    }
+    .fv-ref-card {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .fv-ref-card .sym {
+      font-family: var(--font-ipa);
+      font-size: 1.55rem;
+      font-weight: 800;
+    }
+    .fv-ref-card.long .sym { color: #99f6e4; }
+    .fv-ref-card.short .sym { color: #fed7aa; }
+    .fv-ref-card.mid .sym { color: #ddd6fe; }
+    .fv-ref-card.low .sym { color: #fbcfe8; }
+    .fv-ref-card .qual {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .fv-ref-card .qty {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .nav-back-link {
+      text-decoration: none;
+    }
+    @media (max-width: 820px) {
+      .fv-nav {
+        grid-template-columns: 1fr;
+      }
+      .fv-ref-drawer {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 520px) {
+      .fv-ref-drawer {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">[i:]</div>
+        <div class="brand-text">
+          <h1>Front Vowels Lab</h1>
+          <p>[i:] · [i] · [e] · [æ] — Quality, Quantity &amp; Transcription</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <a class="icon-toggle nav-back-link" href="./index.html" title="Return to main Phoneme Forge studio">
+          <span class="toggle-icon">←</span>
+          <span class="toggle-label"><strong>Main Studio</strong></span>
+        </a>
+
+        <a class="icon-toggle nav-back-link" href="./back-vowels.html" title="Switch to Back Vowels page">
+          <span class="toggle-icon">🪜</span>
+          <span class="toggle-label"><strong>Back Vowels</strong></span>
+        </a>
+
+        <button class="icon-toggle off" id="fvRefToggleBtn" type="button" title="Toggle quick front vowels reference">
+          <span class="toggle-icon">📖</span>
+          <span class="toggle-label">Reference: <strong id="fvRefLabel">HIDE</strong></span>
+        </button>
+
+        <button class="icon-btn" id="fvMuteBtn" type="button" aria-label="Toggle sound" title="Toggle sound effects">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Reference Drawer -->
+    <section class="fv-ref-drawer" id="fvRefDrawer" hidden aria-label="Front Vowels Reference">
+      <div class="fv-ref-card long">
+        <span class="sym">[i:]</span>
+        <span class="qual">close front unrounded</span>
+        <span class="qty">Quantity: <strong>long</strong> • e.g. <em>geese, seat</em></span>
+      </div>
+      <div class="fv-ref-card short">
+        <span class="sym">[i]</span>
+        <span class="qual">half-close front unrounded</span>
+        <span class="qty">Quantity: <strong>short</strong> • e.g. <em>ship, sit</em></span>
+      </div>
+      <div class="fv-ref-card mid">
+        <span class="sym">[e]</span>
+        <span class="qual">open-mid front unrounded</span>
+        <span class="qty">Quantity: <strong>short</strong> • e.g. <em>set, bread</em></span>
+      </div>
+      <div class="fv-ref-card low">
+        <span class="sym">[æ]</span>
+        <span class="qual">open front unrounded</span>
+        <span class="qty">Quantity: <strong>short</strong> • e.g. <em>sat, cat</em></span>
+      </div>
+    </section>
+
+    <!-- Exercise Navigation -->
+    <nav class="fv-nav" role="tablist" aria-label="Front Vowel Exercises">
+      <button class="mode-tab active" data-fv-tab="ex1" role="tab" aria-selected="true">
+        <span class="tab-icon">1️⃣</span>
+        <span class="tab-copy">
+          <strong>Exercise 1: Quality &amp; Quantity</strong>
+          <small>Symbol + height · front · unrounded</small>
+        </span>
+      </button>
+
+      <button class="mode-tab" data-fv-tab="ex2" role="tab" aria-selected="false">
+        <span class="tab-icon">2️⃣</span>
+        <span class="tab-copy">
+          <strong>Exercise 2: Transcribe Words</strong>
+          <small>Front-vowel words + IPA keyboard</small>
+        </span>
+      </button>
+
+      <button class="mode-tab" data-fv-tab="sheet" role="tab" aria-selected="false">
+        <span class="tab-icon">📝</span>
+        <span class="tab-copy">
+          <strong>Combined Exam Sheet</strong>
+          <small>Ex 1 (4) + Ex 2 (4) together</small>
+        </span>
+      </button>
+    </nav>
+
+    <!-- Main Stage -->
+    <main class="stage" id="fvStage" aria-live="polite"></main>
+
+    <!-- Footer Legend -->
+    <footer class="footer-bar">
+      <div class="legend-group">
+        <span class="legend-chip voiced"><span class="swatch"></span> Long: [i:]</span>
+        <span class="legend-chip voiceless"><span class="swatch"></span> Short: [i] · [e] · [æ]</span>
+      </div>
+      <div class="kbd-hint" id="fvKbdHint">Type answer • Enter check / next • Space hear word</div>
+    </footer>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./front-vowels.js"></script>
+</body>
+</html>
