@@ -14,6 +14,8 @@ const {
   BACK_VOWEL_PAIRS,
   BACK_LISTEN_PAIRS,
   BACK_VOWEL_WORDS,
+  CENTRAL_VOWEL_SPECS,
+  CENTRAL_VOWEL_WORDS,
   EXAM_VOWEL_TRANSCRIPTION_WORDS,
   formatDescription,
   getSmartDistractors,
@@ -114,11 +116,16 @@ const state = {
     paperNum: 1,
     ex1: [], // [{ phoneme, answer, result }]
     ex2: [], // [{ item, group, answer, result }]
-    ex3: [], // [{ item, answer, result }] — transcribe ONLY front & back vowels
+    ex3: [], // [{ item, answer, result }] — transcribe front, back & central vowels
+    ex4: [], // [{ item, answer, result }] — verb ending pronunciation
+    ex5: [], // [{ item, answer, result }] — syllable division
+    ex6: [], // [{ item, answer, result }] — word stress
+    ex7: [], // [{ item, answer, result }] — sentence intonation
     submitted: false,
     recordedFirst: false,
     lastEx2Focus: 0,
-    lastEx3Focus: 0
+    lastEx3Focus: 0,
+    lastEx4Focus: 0
   },
 
   typing: {
@@ -357,7 +364,7 @@ function switchMode(newMode) {
     if (state.exam.ex1.length === 0) {
       initExamPaper(true);
     }
-    kbdHintEl.textContent = "Mock Exam: Tab between answers • Click Submit Exam to grade all 12";
+    kbdHintEl.textContent = "Mock Exam: Tab between answers • Click Submit Exam to grade all 7 exercises";
   } else if (newMode === "typing") {
     if (!state.typing.target && !state.typing.finished) {
       initTypingSession();
@@ -413,7 +420,8 @@ function switchMode(newMode) {
 }
 
 // ============================================================
-// MODE 00: MOCK EXAM (Ex 1: 4 Consonants + Ex 2: 4 Vowels + Ex 3: 4 Transcriptions)
+// MODE 00: MOCK EXAM (Ex 1: 4 Consonants + Ex 2: 4 Vowels + Ex 3: 4 Transcriptions + Ex 4: 4 Verb Endings + Ex 5: 4 Syllable Divisions + Ex 6: 4 Stress + Ex 7: 4 Intonation)
+// Points: Ex 1-3 = 4 pts each, Ex 4-7 = 2 pts each (0.5 per item), total 20
 // ============================================================
 function normalizeExamTranscriptionIpa(raw) {
   return String(raw || "")
@@ -438,6 +446,270 @@ function gradeExamTranscription(rawInput, item) {
   };
 }
 
+// ---------- Exercise 4: verb endings (-s/-es and -ed) ----------
+// sound: "s" | "z" | "iz" (plural/3rd person) ; "t" | "d" | "id" (past tense)
+const EXAM_VERB_ENDING_WORDS = {
+  s: [
+    { word: "stops", ending: "s", sound: "s" }, { word: "walks", ending: "s", sound: "s" },
+    { word: "laughs", ending: "s", sound: "s" }, { word: "helps", ending: "s", sound: "s" },
+    { word: "hopes", ending: "s", sound: "s" }, { word: "looks", ending: "s", sound: "s" },
+    { word: "follows", ending: "s", sound: "z" }, { word: "plays", ending: "s", sound: "z" },
+    { word: "opens", ending: "s", sound: "z" }, { word: "reads", ending: "s", sound: "z" },
+    { word: "calls", ending: "s", sound: "z" }, { word: "begins", ending: "s", sound: "z" },
+    { word: "recharges", ending: "es", sound: "iz" }, { word: "washes", ending: "es", sound: "iz" },
+    { word: "watches", ending: "es", sound: "iz" }, { word: "misses", ending: "es", sound: "iz" },
+    { word: "judges", ending: "es", sound: "iz" }, { word: "pushes", ending: "es", sound: "iz" },
+    { word: "changes", ending: "es", sound: "iz" }, { word: "practices", ending: "es", sound: "iz" },
+    { word: "asks", ending: "s", sound: "s" }, { word: "talks", ending: "s", sound: "s" },
+    { word: "works", ending: "s", sound: "s" }, { word: "likes", ending: "s", sound: "s" },
+    { word: "makes", ending: "s", sound: "s" }, { word: "takes", ending: "s", sound: "s" },
+    { word: "sleeps", ending: "s", sound: "s" }, { word: "speaks", ending: "s", sound: "s" },
+    { word: "wants", ending: "s", sound: "s" }, { word: "writes", ending: "s", sound: "s" },
+    { word: "gets", ending: "s", sound: "s" }, { word: "lives", ending: "s", sound: "z" },
+    { word: "goes", ending: "s", sound: "z" }, { word: "learns", ending: "s", sound: "z" },
+    { word: "cleans", ending: "s", sound: "z" }, { word: "needs", ending: "s", sound: "z" },
+    { word: "brings", ending: "s", sound: "z" }, { word: "runs", ending: "s", sound: "z" },
+    { word: "sings", ending: "s", sound: "z" }, { word: "tells", ending: "s", sound: "z" },
+    { word: "travels", ending: "s", sound: "z" }, { word: "teaches", ending: "es", sound: "iz" },
+    { word: "catches", ending: "es", sound: "iz" }, { word: "finishes", ending: "es", sound: "iz" },
+    { word: "passes", ending: "es", sound: "iz" }, { word: "kisses", ending: "es", sound: "iz" },
+    { word: "fixes", ending: "es", sound: "iz" }, { word: "relaxes", ending: "es", sound: "iz" },
+    { word: "reaches", ending: "es", sound: "iz" }, { word: "discusses", ending: "es", sound: "iz" },
+    { word: "brushes", ending: "es", sound: "iz" }
+  ],
+  ed: [
+    { word: "practiced", ending: "ed", sound: "t" }, { word: "asked", ending: "ed", sound: "t" },
+    { word: "watched", ending: "ed", sound: "t" }, { word: "washed", ending: "ed", sound: "t" },
+    { word: "jumped", ending: "ed", sound: "t" }, { word: "kissed", ending: "ed", sound: "t" },
+    { word: "laughed", ending: "ed", sound: "t" }, { word: "helped", ending: "ed", sound: "t" },
+    { word: "played", ending: "ed", sound: "d" }, { word: "opened", ending: "ed", sound: "d" },
+    { word: "called", ending: "ed", sound: "d" }, { word: "loved", ending: "ed", sound: "d" },
+    { word: "followed", ending: "ed", sound: "d" }, { word: "cleaned", ending: "ed", sound: "d" },
+    { word: "lived", ending: "ed", sound: "d" }, { word: "rained", ending: "ed", sound: "d" },
+    { word: "infatuated", ending: "ed", sound: "id" }, { word: "wanted", ending: "ed", sound: "id" },
+    { word: "needed", ending: "ed", sound: "id" }, { word: "painted", ending: "ed", sound: "id" },
+    { word: "decided", ending: "ed", sound: "id" }, { word: "visited", ending: "ed", sound: "id" },
+    { word: "started", ending: "ed", sound: "id" }, { word: "waited", ending: "ed", sound: "id" },
+    { word: "worked", ending: "ed", sound: "t" }, { word: "talked", ending: "ed", sound: "t" },
+    { word: "liked", ending: "ed", sound: "t" }, { word: "stopped", ending: "ed", sound: "t" },
+    { word: "walked", ending: "ed", sound: "t" }, { word: "looked", ending: "ed", sound: "t" },
+    { word: "cooked", ending: "ed", sound: "t" }, { word: "danced", ending: "ed", sound: "t" },
+    { word: "finished", ending: "ed", sound: "t" }, { word: "missed", ending: "ed", sound: "t" },
+    { word: "cleared", ending: "ed", sound: "d" },
+    { word: "showed", ending: "ed", sound: "d" }, { word: "enjoyed", ending: "ed", sound: "d" },
+    { word: "learned", ending: "ed", sound: "d" }, { word: "travelled", ending: "ed", sound: "d" },
+    { word: "answered", ending: "ed", sound: "d" }, { word: "arrived", ending: "ed", sound: "d" },
+    { word: "listened", ending: "ed", sound: "d" }, { word: "stayed", ending: "ed", sound: "d" },
+    { word: "ended", ending: "ed", sound: "id" }, { word: "added", ending: "ed", sound: "id" },
+    { word: "invited", ending: "ed", sound: "id" }, { word: "attended", ending: "ed", sound: "id" },
+    { word: "collected", ending: "ed", sound: "id" }, { word: "protected", ending: "ed", sound: "id" },
+    { word: "suggested", ending: "ed", sound: "id" }, { word: "planted", ending: "ed", sound: "id" },
+    { word: "expected", ending: "ed", sound: "id" }, { word: "repeated", ending: "ed", sound: "id" }
+  ]
+};
+const EXAM_VERB_SOUNDS = { s: ["s", "z", "iz"], ed: ["t", "d", "id"] };
+
+function examEndingHtml(item) {
+  const w = item.word;
+  const cut = w.length - item.ending.length;
+  return escapeHtml(w.slice(0, cut)) +
+    `<u style="text-decoration-thickness:2px;text-underline-offset:4px;">${escapeHtml(w.slice(cut))}</u>`;
+}
+
+function gradeVerbEnding(rawInput, item) {
+  const norm = String(rawInput || "")
+    .toLowerCase()
+    .replace(/[\s/\[\]()]+/g, "")
+    .replace(/ɪ/g, "i");
+  return { ok: norm === item.sound, expected: `/${item.sound.replace("i", "ɪ")}/` };
+}
+
+// ---------- Exercise 5: syllable division ----------
+// "parts" lists every accepted division; the first one is shown as the answer
+const EXAM_SYLLABLE_WORDS = [
+  { word: "bestowed", parts: ["be/stowed"] },
+  { word: "promotional", parts: ["pro/mo/tion/al"] },
+  { word: "commute", parts: ["com/mute"] },
+  { word: "carpooling", parts: ["car/pool/ing"] },
+  { word: "pollution", parts: ["pol/lu/tion"] },
+  { word: "recycle", parts: ["re/cy/cle"] },
+  { word: "transport", parts: ["trans/port"] },
+  { word: "volunteer", parts: ["vol/un/teer"] },
+  { word: "community", parts: ["com/mu/ni/ty"] },
+  { word: "environment", parts: ["en/vi/ron/ment"] },
+  { word: "education", parts: ["ed/u/ca/tion"] },
+  { word: "citizenship", parts: ["cit/i/zen/ship"] },
+  { word: "opportunity", parts: ["op/por/tu/ni/ty"] },
+  { word: "sustainable", parts: ["sus/tain/a/ble"] },
+  { word: "development", parts: ["de/vel/op/ment"] },
+  { word: "brainstorm", parts: ["brain/storm"] },
+  { word: "remarkable", parts: ["re/mark/a/ble"] },
+  { word: "entertainment", parts: ["en/ter/tain/ment"] },
+    { word: "sunset", parts: ["sun/set"] }, { word: "rabbit", parts: ["rab/bit"] },
+    { word: "window", parts: ["win/dow"] }, { word: "picnic", parts: ["pic/nic"] },
+    { word: "monster", parts: ["mon/ster"] }, { word: "napkin", parts: ["nap/kin"] },
+    { word: "tennis", parts: ["ten/nis"] }, { word: "doctor", parts: ["doc/tor"] },
+    { word: "market", parts: ["mar/ket"] }, { word: "pencil", parts: ["pen/cil"] },
+    { word: "classroom", parts: ["class/room"] }, { word: "notebook", parts: ["note/book"] },
+    { word: "football", parts: ["foot/ball"] }, { word: "postcard", parts: ["post/card"] },
+    { word: "bookshop", parts: ["book/shop"] }, { word: "railway", parts: ["rail/way"] },
+    { word: "sister", parts: ["sis/ter"] }, { word: "winter", parts: ["win/ter"] },
+    { word: "person", parts: ["per/son"] }, { word: "forget", parts: ["for/get"] },
+    { word: "until", parts: ["un/til"] }, { word: "after", parts: ["af/ter"] },
+    { word: "invent", parts: ["in/vent"] }, { word: "contain", parts: ["con/tain"] },
+    { word: "complete", parts: ["com/plete"] }, { word: "explain", parts: ["ex/plain"] },
+    { word: "discuss", parts: ["dis/cuss"] }, { word: "protect", parts: ["pro/tect"] },
+    { word: "fantastic", parts: ["fan/tas/tic"] }, { word: "important", parts: ["im/por/tant"] },
+    { word: "remember", parts: ["re/mem/ber"] }, { word: "september", parts: ["sep/tem/ber"] },
+    { word: "importance", parts: ["im/por/tance"] }, { word: "consistent", parts: ["con/sist/ent"] },
+    { word: "attention", parts: ["at/ten/tion"] }, { word: "collection", parts: ["col/lec/tion"] },
+    { word: "invention", parts: ["in/ven/tion"] }, { word: "prevention", parts: ["pre/ven/tion"] },
+    { word: "destruction", parts: ["de/struc/tion"] }
+];
+const EXAM_SYLLABLE_FIRST_SET = ["bestowed", "promotional", "commute", "carpooling"];
+
+function gradeSyllableDivision(rawInput, item) {
+  const norm = String(rawInput || "")
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/^\/+|\/+$/g, "");
+  return { ok: item.parts.includes(norm), expected: item.parts[0] };
+}
+
+// ---------- Exercise 6: main word stress ----------
+// "marked" lists every accepted placement of the stress mark; the first one is shown as the answer
+const EXAM_STRESS_WORDS = [
+  { word: "comment", verb: true, marked: ["ˈcomment"] },
+  { word: "loveable", marked: ["ˈloveable"] },
+  { word: "ethnography", marked: ["ethˈnography"] },
+  { word: "camera", marked: ["ˈcamera"] },
+  { word: "photograph", marked: ["ˈphotograph"] },
+  { word: "photography", marked: ["phoˈtography"] },
+  { word: "develop", verb: true, marked: ["deˈvelop"] },
+  { word: "recycle", verb: true, marked: ["reˈcycle"] },
+  { word: "commute", verb: true, marked: ["comˈmute"] },
+  { word: "understand", verb: true, marked: ["underˈstand"] },
+  { word: "volunteer", marked: ["volunˈteer"] },
+  { word: "education", marked: ["eduˈcation"] },
+  { word: "economy", marked: ["eˈconomy"] },
+  { word: "economic", marked: ["ecoˈnomic"] },
+  { word: "pollution", marked: ["polˈlution", "poˈllution"] },
+  { word: "environment", marked: ["enˈvironment"] },
+  { word: "opportunity", marked: ["opporˈtunity"] },
+  { word: "comfortable", marked: ["ˈcomfortable"] },
+    { word: "begin", verb: true, marked: ["beˈgin"] }, { word: "decide", verb: true, marked: ["deˈcide"] },
+    { word: "forget", verb: true, marked: ["forˈget"] }, { word: "invite", verb: true, marked: ["inˈvite"] },
+    { word: "arrive", verb: true, marked: ["arˈrive", "aˈrrive"] }, { word: "complete", verb: true, marked: ["comˈplete"] },
+    { word: "protect", verb: true, marked: ["proˈtect"] }, { word: "discuss", verb: true, marked: ["disˈcuss"] },
+    { word: "explain", verb: true, marked: ["exˈplain"] }, { word: "agree", verb: true, marked: ["aˈgree"] },
+    { word: "enjoy", verb: true, marked: ["enˈjoy"] }, { word: "repeat", verb: true, marked: ["reˈpeat"] },
+    { word: "teacher", marked: ["ˈteacher"] }, { word: "window", marked: ["ˈwindow"] },
+    { word: "happy", marked: ["ˈhappy"] }, { word: "student", marked: ["ˈstudent"] },
+    { word: "family", marked: ["ˈfamily"] }, { word: "hospital", marked: ["ˈhospital"] },
+    { word: "beautiful", marked: ["ˈbeautiful"] }, { word: "interesting", marked: ["ˈinteresting"] },
+    { word: "library", marked: ["ˈlibrary"] }, { word: "difficult", marked: ["ˈdifficult"] },
+    { word: "banana", marked: ["baˈnana"] }, { word: "computer", marked: ["comˈputer"] },
+    { word: "tomorrow", marked: ["toˈmorrow"] }, { word: "important", marked: ["imˈportant"] },
+    { word: "remember", marked: ["reˈmember"] }, { word: "together", marked: ["toˈgether"] },
+    { word: "fantastic", marked: ["fanˈtastic"] }, { word: "potato", marked: ["poˈtato"] },
+    { word: "information", marked: ["inforˈmation"] }, { word: "television", marked: ["teleˈvision", "ˈtelevision"] },
+    { word: "communication", marked: ["communiˈcation"] }, { word: "population", marked: ["popuˈlation"] },
+    { word: "conversation", marked: ["converˈsation"] }, { word: "biology", marked: ["biˈology"] },
+    { word: "geography", marked: ["geˈography"] }, { word: "democratic", marked: ["demoˈcratic"] },
+    { word: "scientific", marked: ["scienˈtific"] }, { word: "photographic", marked: ["photoˈgraphic"] },
+    { word: "Japanese", marked: ["Japaˈnese"] }, { word: "engineer", marked: ["engiˈneer"] },
+    { word: "referendum", marked: ["referenˈdum"] }
+];
+const EXAM_STRESS_FIRST_SET = ["comment", "loveable", "ethnography", "camera"];
+
+function gradeWordStress(rawInput, item) {
+  const norm = String(rawInput || "")
+    .toLowerCase()
+    .trim()
+    .replace(/^to\s+/, "")
+    .replace(/['’‘′`´]/g, "ˈ")
+    .replace(/\s+/g, "");
+  return { ok: item.marked.some(m => m.toLowerCase() === norm), expected: item.marked[0] };
+}
+
+// ---------- Exercise 7: intonation + justification ----------
+const EXAM_INTONATION_TYPES = {
+  command: { dir: "falling", label: "it is a command (imperative)", match: /command|imperative|\border\b|instruction/ },
+  exclamation: { dir: "falling", label: "it is an exclamation", match: /exclam/ },
+  yesno: { dir: "rising", label: "it is a yes-no question", match: /yes\s*(?:[-/–]|or)?\s*no\b/ },
+  wh: { dir: "falling", label: "it is a wh-question", match: /\bwh\b|\bwh[\s-]*(?:question|word)|information question/ },
+  statement: { dir: "falling", label: "it is a statement", match: /statement|declarative/ }
+};
+const EXAM_INTONATION_SENTENCES = [
+  { text: "Leave this area right now.", type: "command" },
+  { text: "What a wonderful place!", type: "exclamation" },
+  { text: "Has Amy passed the exam?", type: "yesno" },
+  { text: "Who did she study with?", type: "wh" },
+  { text: "Close the window, please.", type: "command" },
+  { text: "Turn off your phone.", type: "command" },
+  { text: "How beautiful this garden is!", type: "exclamation" },
+  { text: "What a great idea!", type: "exclamation" },
+  { text: "Do you usually carpool to work?", type: "yesno" },
+  { text: "Can you help me with this exercise?", type: "yesno" },
+  { text: "Where do you live?", type: "wh" },
+  { text: "Why are they leaving so early?", type: "wh" },
+  { text: "She works in a public library.", type: "statement" },
+  { text: "We recycle paper every week.", type: "statement" }
+];
+
+// Each sentence: half the mark for the intonation, half for the justification
+function gradeIntonation(rawInput, item) {
+  const norm = String(rawInput || "").toLowerCase();
+  const rising = /\bris(?:e|es|ing)\b|\brais(?:e|es|ing)\b|↗/.test(norm);
+  const falling = /\bfall(?:s|ing)?\b|↘/.test(norm);
+  const type = EXAM_INTONATION_TYPES[item.type];
+  const dirOk = rising !== falling && (type.dir === "rising" ? rising : falling);
+  const named = Object.keys(EXAM_INTONATION_TYPES).filter(k => EXAM_INTONATION_TYPES[k].match.test(norm));
+  const whyOk = named.length === 1 && named[0] === item.type;
+  const share = (dirOk ? 0.5 : 0) + (whyOk ? 0.5 : 0);
+  return { ok: share === 1, share, dirOk, whyOk, expected: `It is ${type.dir} because ${type.label}.` };
+}
+
+// Ex 1-3 score 1 point per item; Ex 4 to Ex 7 are worth 2 points each
+function scoreExamPaper(ex) {
+  const count = list => list.filter(x => x.result && x.result.ok).length;
+  const ex1 = count(ex.ex1), ex2 = count(ex.ex2), ex3 = count(ex.ex3);
+  const ex4 = count(ex.ex4) * 0.5, ex5 = count(ex.ex5) * 0.5;
+  const ex6 = count(ex.ex6) * 0.5;
+  const ex7 = ex.ex7.reduce((sum, x) => sum + (x.result ? x.result.share * 0.5 : 0), 0);
+  return { ex1, ex2, ex3, ex4, ex5, ex6, ex7, total: ex1 + ex2 + ex3 + ex4 + ex5 + ex6 + ex7 };
+}
+
+// Underline the grapheme that spells the tested vowel (first vowel letters by default)
+const EXAM_UNDERLINE_OVERRIDES = {
+  "stewed|uː": { sub: "ew" },
+  "system|ɪ": { sub: "y" }, "system|i": { sub: "y" },
+  "pretty|i": { sub: "y", last: true }, "pretty|ɪ": { sub: "y", last: true },
+  "father|ə": { sub: "er", last: true },
+  "sister|ə": { sub: "er", last: true },
+  "teacher|ə": { sub: "er", last: true },
+  "doctor|ə": { sub: "or", last: true },
+  "zebra|ə": { sub: "a", last: true }
+};
+
+function examUnderlineVowelHtml(word, vowel) {
+  const w = String(word || "");
+  const lower = w.toLowerCase();
+  let start = -1, len = 0;
+  const ov = EXAM_UNDERLINE_OVERRIDES[`${lower}|${vowel}`];
+  if (ov) {
+    start = ov.last ? lower.lastIndexOf(ov.sub) : lower.indexOf(ov.sub);
+    len = ov.sub.length;
+  } else {
+    const m = /^(.*?)(?<!q)([aeiou]+)/.exec(lower) || /^(.*?)(y)/.exec(lower);
+    if (m) { start = m[1].length; len = m[2].length; }
+  }
+  if (start < 0) return escapeHtml(w);
+  return escapeHtml(w.slice(0, start)) +
+    `<u style="text-decoration-thickness:2px;text-underline-offset:4px;">${escapeHtml(w.slice(start, start + len))}</u>` +
+    escapeHtml(w.slice(start + len));
+}
+
 function initExamPaper(isFirst = false) {
   const ex = state.exam;
   if (!isFirst) ex.paperNum += 1;
@@ -445,6 +717,7 @@ function initExamPaper(isFirst = false) {
   ex.recordedFirst = false;
   ex.lastEx2Focus = 0;
   ex.lastEx3Focus = 0;
+  ex.lastEx4Focus = 0;
 
   // Exercise 1: 4 random distinct consonants from the 25 learned consonants
   ex.ex1 = shuffle(PHONEMES).slice(0, 4).map(p => ({
@@ -453,48 +726,63 @@ function initExamPaper(isFirst = false) {
     result: null
   }));
 
-  // Exercise 2: 4 random words from the 9 learned vowels (2 front + 2 back, all distinct vowels)
-  const pickedFrontVowels = shuffle(FRONT_VOWELS).slice(0, 2);
-  const pickedBackVowels = shuffle(BACK_VOWEL_IDS).slice(0, 2);
+  // Exercise 2: 4 random words, all distinct vowels, at least one from each group (front, back, central)
+  const pickVowelMix = () => {
+    const f = shuffle(FRONT_VOWELS), b = shuffle(BACK_VOWEL_IDS), c = shuffle(CENTRAL_VOWEL_IDS);
+    const chosen = [
+      { vw: f.shift(), group: "front" },
+      { vw: b.shift(), group: "back" },
+      { vw: c.shift(), group: "central" }
+    ];
+    const rest = shuffle([
+      ...f.map(vw => ({ vw, group: "front" })),
+      ...b.map(vw => ({ vw, group: "back" })),
+      ...c.map(vw => ({ vw, group: "central" }))
+    ]);
+    chosen.push(rest[0]);
+    return chosen;
+  };
+  const bankFor = { front: VOWEL_I_WORDS, back: BACK_VOWEL_WORDS, central: CENTRAL_VOWEL_WORDS };
 
-  const frontPicks = pickedFrontVowels.map(vw => {
-    const pool = VOWEL_I_WORDS.filter(w => w.vowel === vw);
-    const item = pool[Math.floor(Math.random() * pool.length)];
-    return { item, group: "front", answer: "", result: null };
-  });
-
-  const backPicks = pickedBackVowels.map(vw => {
-    const pool = BACK_VOWEL_WORDS.filter(w => w.vowel === vw);
-    const item = pool[Math.floor(Math.random() * pool.length)];
-    return { item, group: "back", answer: "", result: null };
-  });
-
-  ex.ex2 = shuffle([...frontPicks, ...backPicks]);
+  ex.ex2 = shuffle(pickVowelMix().map(({ vw, group }) => {
+    const pool = bankFor[group].filter(w => w.vowel === vw);
+    return { item: pool[Math.floor(Math.random() * pool.length)], group, answer: "", result: null };
+  }));
   const usedInEx2 = new Set(ex.ex2.map(e => e.item.word.toLowerCase()));
 
-  // Exercise 3: 4 random words to transcribe (2 front vowels + 2 back vowels, ONLY front & back vowels!)
-  const ex3FrontVowels = shuffle(FRONT_VOWELS).slice(0, 2);
-  const ex3BackVowels = shuffle(BACK_VOWEL_IDS).slice(0, 2);
+  // Exercise 3: 4 random words to transcribe, same front/back/central mix
+  ex.ex3 = shuffle(pickVowelMix().map(({ vw, group }) => {
+    const all = EXAM_VOWEL_TRANSCRIPTION_WORDS.filter(w => w.group === group && w.vowel === vw);
+    const pool = all.filter(w => !usedInEx2.has(w.word.toLowerCase()));
+    const src = pool.length ? pool : all;
+    return { item: src[Math.floor(Math.random() * src.length)], answer: "", result: null };
+  }));
 
-  const ex3FrontPicks = ex3FrontVowels.map(vw => {
-    const pool = EXAM_VOWEL_TRANSCRIPTION_WORDS.filter(
-      w => w.group === "front" && w.vowel === vw && !usedInEx2.has(w.word.toLowerCase())
-    );
-    const pick = pool[Math.floor(Math.random() * pool.length)] ||
-      EXAM_VOWEL_TRANSCRIPTION_WORDS.find(w => w.group === "front" && w.vowel === vw);
-    return { item: pick, answer: "", result: null };
+  // Exercise 4: 4 verb endings = 2 past-tense (-ed) + 2 present (-s/-es), two different sounds in each family
+  const ex4Pick = family => shuffle(EXAM_VERB_SOUNDS[family]).slice(0, 2).map(snd => {
+    const pool = EXAM_VERB_ENDING_WORDS[family].filter(w => w.sound === snd);
+    return { item: pool[Math.floor(Math.random() * pool.length)], answer: "", result: null };
   });
+  ex.ex4 = shuffle([...ex4Pick("ed"), ...ex4Pick("s")]);
 
-  const ex3BackPicks = ex3BackVowels.map(vw => {
-    const pool = EXAM_VOWEL_TRANSCRIPTION_WORDS.filter(
-      w => w.group === "back" && w.vowel === vw && !usedInEx2.has(w.word.toLowerCase())
-    );
-    const pick = pool[Math.floor(Math.random() * pool.length)] ||
-      EXAM_VOWEL_TRANSCRIPTION_WORDS.find(w => w.group === "back" && w.vowel === vw);
-    return { item: pick, answer: "", result: null };
-  });
+  // Exercise 5: 4 words to divide into syllables (first paper uses the set from the class exam)
+  const ex5Words = isFirst
+    ? EXAM_SYLLABLE_FIRST_SET.map(w => EXAM_SYLLABLE_WORDS.find(x => x.word === w))
+    : shuffle(EXAM_SYLLABLE_WORDS).slice(0, 4);
+  ex.ex5 = ex5Words.map(item => ({ item, answer: "", result: null }));
 
-  ex.ex3 = shuffle([...ex3FrontPicks, ...ex3BackPicks]);
+  // Exercise 6: 4 words to stress (first paper uses the class exam set)
+  const ex6Words = isFirst
+    ? EXAM_STRESS_FIRST_SET.map(w => EXAM_STRESS_WORDS.find(x => x.word === w))
+    : shuffle(EXAM_STRESS_WORDS).slice(0, 4);
+  ex.ex6 = ex6Words.map(item => ({ item, answer: "", result: null }));
+
+  // Exercise 7: one command, exclamation, yes-no question and wh-question
+  const ex7Items = isFirst
+    ? EXAM_INTONATION_SENTENCES.slice(0, 4)
+    : shuffle(["command", "exclamation", "yesno", "wh"].map(type =>
+        shuffle(EXAM_INTONATION_SENTENCES.filter(x => x.type === type))[0]));
+  ex.ex7 = ex7Items.map(item => ({ item, answer: "", result: null }));
 }
 
 function submitExamPaper() {
@@ -510,23 +798,37 @@ function submitExamPaper() {
   ex.ex2.forEach(entry => {
     entry.result = entry.group === "front"
       ? gradeVowelTypedAnswer(entry.answer, entry.item)
-      : gradeBackVowelTypedAnswer(entry.answer, entry.item);
+      : entry.group === "central"
+        ? gradeCentralVowelTypedAnswer(entry.answer, entry.item)
+        : gradeBackVowelTypedAnswer(entry.answer, entry.item);
   });
 
   ex.ex3.forEach(entry => {
     entry.result = gradeExamTranscription(entry.answer, entry.item);
   });
 
+  ex.ex4.forEach(entry => {
+    entry.result = gradeVerbEnding(entry.answer, entry.item);
+  });
+
+  ex.ex5.forEach(entry => {
+    entry.result = gradeSyllableDivision(entry.answer, entry.item);
+  });
+
+  ex.ex6.forEach(entry => {
+    entry.result = gradeWordStress(entry.answer, entry.item);
+  });
+  ex.ex7.forEach(entry => {
+    entry.result = gradeIntonation(entry.answer, entry.item);
+  });
+
   ex.submitted = true;
   ex.recordedFirst = true;
 
-  const totalOk =
-    ex.ex1.filter(x => x.result && x.result.ok).length +
-    ex.ex2.filter(x => x.result && x.result.ok).length +
-    ex.ex3.filter(x => x.result && x.result.ok).length;
+  const { total } = scoreExamPaper(ex);
 
-  if (totalOk === 12) sound.playVictory();
-  else if (totalOk >= 8) sound.playCorrect(3);
+  if (total === 20) sound.playVictory();
+  else if (total >= 14) sound.playCorrect(3);
   else sound.playWrong();
 
   render();
@@ -534,12 +836,10 @@ function submitExamPaper() {
 
 function renderExam() {
   const ex = state.exam;
-  const ex1Ok = ex.submitted ? ex.ex1.filter(x => x.result && x.result.ok).length : 0;
-  const ex2Ok = ex.submitted ? ex.ex2.filter(x => x.result && x.result.ok).length : 0;
-  const ex3Ok = ex.submitted ? ex.ex3.filter(x => x.result && x.result.ok).length : 0;
-  const totalOk = ex1Ok + ex2Ok + ex3Ok;
-  const pct = ex.submitted ? Math.round((totalOk / 12) * 100) : null;
-  const allVowelInsertKeys = [...FRONT_VOWELS, ...BACK_VOWEL_IDS];
+  const score = ex.submitted ? scoreExamPaper(ex) : { ex1: 0, ex2: 0, ex3: 0, ex4: 0, ex5: 0, ex6: 0, ex7: 0, total: 0 };
+  const total = score.total;
+  const pct = ex.submitted ? Math.round((total / 20) * 100) : null;
+  const allVowelInsertKeys = [...FRONT_VOWELS, ...BACK_VOWEL_IDS, ...CENTRAL_VOWEL_IDS];
 
   const renderEx3ConsKey = sym => {
     const p = PHONEME_BY_ID[sym];
@@ -552,9 +852,9 @@ function renderExam() {
     <div class="hud-bar">
       <div class="hud-stats">
         <div class="stat-chip"><span class="label">Paper</span><span class="value">#${ex.paperNum}</span></div>
-        <div class="stat-chip"><span class="label">Questions</span><span class="value">4 + 4 + 4 (12 Total)</span></div>
+        <div class="stat-chip"><span class="label">Points</span><span class="value">4 + 4 + 4 + 2 + 2 + 2 + 2 (20 pts)</span></div>
         ${ex.submitted ? `
-          <div class="stat-chip streak"><span class="label">Score</span><span class="value">${totalOk} / 12 (${pct}%)</span></div>
+          <div class="stat-chip streak"><span class="label">Score</span><span class="value">${total} / 20 (${pct}%)</span></div>
         ` : ""}
       </div>
       <div class="hud-actions">
@@ -566,15 +866,19 @@ function renderExam() {
       <div class="exam-score-bar">
         <div>
           <div class="prompt-kicker">Exam Graded</div>
-          <div class="exam-score-big">${totalOk} / 12 &nbsp;(${pct}%)</div>
+          <div class="exam-score-big">${total} / 20 &nbsp;(${pct}%)</div>
           <div style="font-size:0.84rem;color:var(--text-muted);margin-top:2px;">
-            Ex 1 (Consonants): <strong>${ex1Ok}/4</strong> &nbsp;•&nbsp;
-            Ex 2 (Quality &amp; Qty): <strong>${ex2Ok}/4</strong> &nbsp;•&nbsp;
-            Ex 3 (Transcribe): <strong>${ex3Ok}/4</strong>
+            Ex 1 (Consonants): <strong>${score.ex1}/4</strong> &nbsp;•&nbsp;
+            Ex 2 (Quality &amp; Qty): <strong>${score.ex2}/4</strong> &nbsp;•&nbsp;
+            Ex 3 (Transcribe): <strong>${score.ex3}/4</strong> &nbsp;•&nbsp;
+            Ex 4 (Verb endings): <strong>${score.ex4}/2</strong> &nbsp;•&nbsp;
+            Ex 5 (Syllables): <strong>${score.ex5}/2</strong> &nbsp;•&nbsp;
+            Ex 6 (Stress): <strong>${score.ex6}/2</strong> &nbsp;•&nbsp;
+            Ex 7 (Intonation): <strong>${score.ex7}/2</strong>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          ${totalOk < 12 ? `<button class="btn btn-sm" id="examRecheckTopBtn">Re-check Edited Answers</button>` : ""}
+          ${total < 20 ? `<button class="btn btn-sm" id="examRecheckTopBtn">Re-check Edited Answers</button>` : ""}
           <button class="btn btn-primary btn-sm" id="examNextPaperTopBtn">New Random Exam →</button>
         </div>
       </div>
@@ -647,7 +951,7 @@ function renderExam() {
             Determine the phonetic symbol for each of the sounds in the words below, and state its quality and quantity.
           </h2>
           <p class="exam-instruction">
-            e.g. <code>geese [i:]: close front unrounded (long)</code> &nbsp;— 4 words from learned front &amp; back vowels only.
+            e.g. <code>geese [i:]: close front unrounded (long)</code> &nbsp;— 4 words from learned front, back &amp; central vowels only.
           </p>
         </div>
 
@@ -665,13 +969,15 @@ function renderExam() {
             const inpCls = ex.submitted ? (r.ok ? "exam-input is-ok" : "exam-input is-bad") : "exam-input";
             const modelAns = entry.group === "front"
               ? formatVowelAnswer(entry.item)
-              : formatBackVowelAnswer(entry.item);
+              : entry.group === "central"
+                ? formatCentralVowelAnswer(entry.item)
+                : formatBackVowelAnswer(entry.item);
             return `
               <div class="${itemCls}">
                 <div class="exam-item-row">
                   <div class="exam-prompt-token">
                     <span class="idx-dot">${idx + 1}.</span>
-                    <span>${escapeHtml(entry.item.word)}</span>
+                    <span>${examUnderlineVowelHtml(entry.item.word, entry.item.vowel)}</span>
                     <button
                       type="button"
                       class="icon-btn"
@@ -715,12 +1021,12 @@ function renderExam() {
         </div>
       </section>
 
-      <!-- Exercise 3: Transcribe (ONLY Front & Back Vowels) -->
+      <!-- Exercise 3: Transcribe (Front, Back & Central Vowels) -->
       <section class="exam-section">
         <div class="exam-section-head">
           <h2>
             <span class="exam-num-badge">Exercise 3</span>
-            Transcribe the following words (front &amp; back vowels only)
+            Transcribe the following words (front, back &amp; central vowels only)
           </h2>
           <p class="exam-instruction">
             Click a box and use the on-screen IPA keyboard below (or type directly). e.g. <code>geese → [gi:s]</code>, <code>car → [ka:]</code>
@@ -776,7 +1082,7 @@ function renderExam() {
         <div class="ipa-keyboard" style="max-width:100%;" aria-label="Mock Exam Exercise 3 On-Screen IPA Keyboard">
           <div class="kb-section">
             <div class="kb-section-title">
-              <span>Learned Vowels Only (4 Front + 5 Back)</span>
+              <span>Learned Vowels Only (4 Front + 5 Back + 3 Central)</span>
               <span>Click any key to insert into focused Ex 3 box</span>
             </div>
             <div class="kb-row">
@@ -789,6 +1095,12 @@ function renderExam() {
               <span class="kb-row-label">Back Vowels</span>
               <div class="kb-keys">
                 ${BACK_VOWEL_IDS.map(vw => `<button type="button" class="ipa-key vowel-key" data-exam3-key="${escapeHtml(vw)}">${escapeHtml(vw)}</button>`).join("")}
+              </div>
+            </div>
+            <div class="kb-row">
+              <span class="kb-row-label">Central Vowels</span>
+              <div class="kb-keys">
+                ${CENTRAL_VOWEL_IDS.map(vw => `<button type="button" class="ipa-key vowel-key" data-exam3-key="${escapeHtml(vw)}">${escapeHtml(vw)}</button>`).join("")}
               </div>
             </div>
           </div>
@@ -817,13 +1129,233 @@ function renderExam() {
         </div>
       </section>
 
+      <!-- Exercise 4: Verb endings -->
+      <section class="exam-section">
+        <div class="exam-section-head">
+          <h2>
+            <span class="exam-num-badge">Exercise 4</span>
+            Give the right pronunciation of these verb endings (2 pts)
+          </h2>
+          <p class="exam-instruction">
+            Write the sound of the underlined ending. e.g. <code>/s/</code>, <code>/z/</code>, <code>/ɪz/</code>, <code>/d/</code>, <code>/t/</code>, <code>/ɪd/</code>
+          </p>
+        </div>
+
+        <div class="vbuild-quick-keys" style="justify-content:flex-start;">
+          <span style="font-size:0.74rem;color:var(--text-dim);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Insert ending:</span>
+          ${["s", "z", "ɪz", "t", "d", "ɪd"].map(snd => `
+            <button type="button" class="ipa-key vowel-key" style="height:34px;min-width:42px;font-size:0.96rem;" data-exam-insert4="/${escapeHtml(snd)}/">/${escapeHtml(snd)}/</button>
+          `).join("")}
+        </div>
+
+        <div class="exam-item-list">
+          ${ex.ex4.map((entry, idx) => {
+            const r = entry.result;
+            const itemCls = ex.submitted ? (r.ok ? "exam-item is-ok" : "exam-item is-bad") : "exam-item";
+            const inpCls = ex.submitted ? (r.ok ? "exam-input is-ok" : "exam-input is-bad") : "exam-input";
+            return `
+              <div class="${itemCls}">
+                <div class="exam-item-row">
+                  <div class="exam-prompt-token">
+                    <span class="idx-dot">${String.fromCharCode(97 + idx)}.</span>
+                    <span>${examEndingHtml(entry.item)}</span>
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      style="width:28px;height:28px;font-size:0.78rem;"
+                      data-exam-speak4="${idx}"
+                      title="Hear pronunciation"
+                    >🔊</button>
+                  </div>
+                  <input
+                    type="text"
+                    class="${inpCls}"
+                    data-exam-ex4="${idx}"
+                    value="${escapeHtml(entry.answer)}"
+                    placeholder="/ ... /"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    ${ex.submitted && r.ok ? "readonly" : ""}
+                  />
+                </div>
+                ${ex.submitted ? `
+                  <div class="exam-correction ${r.ok ? "ok" : "bad"}">
+                    <div>
+                      <strong>${r.ok ? "✓ Correct:" : "✗ Answer:"}</strong>
+                      ${escapeHtml(entry.item.word)} → <span class="ipa-inline">${escapeHtml(r.expected)}</span>
+                    </div>
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </section>
+
+      <!-- Exercise 5: Syllable division -->
+      <section class="exam-section">
+        <div class="exam-section-head">
+          <h2>
+            <span class="exam-num-badge">Exercise 5</span>
+            Divide these words into syllables using (/) (2 pts)
+          </h2>
+          <p class="exam-instruction">
+            e.g. <code>Hap/py</code>
+          </p>
+        </div>
+
+        <div class="exam-item-list">
+          ${ex.ex5.map((entry, idx) => {
+            const r = entry.result;
+            const itemCls = ex.submitted ? (r.ok ? "exam-item is-ok" : "exam-item is-bad") : "exam-item";
+            const inpCls = ex.submitted ? (r.ok ? "exam-input is-ok" : "exam-input is-bad") : "exam-input";
+            return `
+              <div class="${itemCls}">
+                <div class="exam-item-row is-wide">
+                  <div class="exam-prompt-token">
+                    <span class="idx-dot">${String.fromCharCode(97 + idx)}.</span>
+                    <span>${escapeHtml(entry.item.word)}</span>
+                  </div>
+                  <input
+                    type="text"
+                    class="${inpCls}"
+                    data-exam-ex5="${idx}"
+                    value="${escapeHtml(entry.answer)}"
+                    placeholder="type the word with / ..."
+                    aria-label="Divide ${escapeHtml(entry.item.word)} into syllables"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    ${ex.submitted && r.ok ? "readonly" : ""}
+                  />
+                </div>
+                ${ex.submitted ? `
+                  <div class="exam-correction ${r.ok ? "ok" : "bad"}">
+                    <div>
+                      <strong>${r.ok ? "✓ Correct:" : "✗ Answer:"}</strong>
+                      <span class="ipa-inline">${escapeHtml(r.expected)}</span>
+                    </div>
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </section>
+
+      <!-- Exercise 6 -->
+      <section class="exam-section">
+        <div class="exam-section-head">
+          <h2>
+            <span class="exam-num-badge">Exercise 6</span>
+            Indicate the main stress: put (ˈ) before the stressed syllable (2 pts)
+          </h2>
+          <p class="exam-instruction">
+            e.g. to <code>proˈceed</code> &nbsp;(you can type an apostrophe <code>'</code>)
+          </p>
+        </div>
+
+        <div class="exam-item-list">
+          ${ex.ex6.map((entry, idx) => {
+            const r = entry.result;
+            const itemCls = ex.submitted ? (r.ok ? "exam-item is-ok" : "exam-item is-bad") : "exam-item";
+            const inpCls = ex.submitted ? (r.ok ? "exam-input is-ok" : "exam-input is-bad") : "exam-input";
+            return `
+              <div class="${itemCls}">
+                <div class="exam-item-row is-wide">
+                  <div class="exam-prompt-token">
+                    <span class="idx-dot">${String.fromCharCode(97 + idx)}.</span>
+                    <span>${entry.item.verb ? "to " : ""}${escapeHtml(entry.item.word)}</span>
+                  </div>
+                  <input
+                    type="text"
+                    class="${inpCls}"
+                    data-exam-ex6="${idx}"
+                    value="${escapeHtml(entry.answer)}"
+                    placeholder="type the word with ' before the stress"
+                    aria-label="Mark the stress in ${escapeHtml(entry.item.word)}"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    ${ex.submitted && r.ok ? "readonly" : ""}
+                  />
+                </div>
+                ${ex.submitted ? `
+                  <div class="exam-correction ${r.ok ? "ok" : "bad"}">
+                    <div>
+                      <strong>${r.ok ? "✓ Correct:" : "✗ Answer:"}</strong>
+                      <span class="ipa-inline">${escapeHtml(r.expected)}</span>
+                    </div>
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </section>
+
+      <!-- Exercise 7 -->
+      <section class="exam-section">
+        <div class="exam-section-head">
+          <h2>
+            <span class="exam-num-badge">Exercise 7</span>
+            Indicate the intonation in these sentences and justify your answers (2 pts)
+          </h2>
+          <p class="exam-instruction">
+            e.g. <em>Did he see Alex yesterday?</em> It is rising because it is a yes-no question.
+          </p>
+        </div>
+
+        <div class="exam-item-list">
+          ${ex.ex7.map((entry, idx) => {
+            const r = entry.result;
+            const itemCls = ex.submitted ? (r.ok ? "exam-item is-ok" : "exam-item is-bad") : "exam-item";
+            const inpCls = ex.submitted ? (r.ok ? "exam-input is-ok" : "exam-input is-bad") : "exam-input";
+            return `
+              <div class="${itemCls}">
+                <div class="exam-prompt-token" style="margin-bottom:8px;">
+                  <span class="idx-dot">${idx + 1}.</span>
+                  <span>${escapeHtml(entry.item.text)}</span>
+                </div>
+                  <input
+                    type="text"
+                    class="${inpCls}"
+                    data-exam-ex7="${idx}"
+                    value="${escapeHtml(entry.answer)}"
+                    placeholder="It is ... because it is ..."
+                    aria-label="Intonation and reason for: ${escapeHtml(entry.item.text)}"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    ${ex.submitted && r.ok ? "readonly" : ""}
+                  />
+                ${ex.submitted ? `
+                  <div class="exam-correction ${r.ok ? "ok" : "bad"}">
+                    <div>
+                      <strong>${r.ok ? "✓ Correct:" : "✗ Answer:"}</strong>
+                      ${escapeHtml(r.expected)}
+                      ${r.ok ? "" : `<br>Intonation ${r.dirOk ? "✓" : "✗"} &nbsp; Justification ${r.whyOk ? "✓" : "✗"}`}
+                    </div>
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </section>
+
       <div class="exam-actions-bar">
         <div style="font-size:0.84rem;color:var(--text-muted);">
           ${ex.submitted
-            ? (totalOk === 12
-              ? "Perfect 12/12! Generate a fresh exam paper whenever you're ready."
+            ? (total === 20
+              ? "Perfect 20/20! Generate a fresh exam paper whenever you're ready."
               : "Edit any red answers and click <strong>Re-check Exam</strong> to practice fixing them.")
-            : "Fill in all 12 answers, then click <strong>Submit Exam</strong> to grade."}
+            : "Fill in all 28 answers, then click <strong>Submit Exam</strong> to grade."}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;">
           <button type="button" class="btn" id="examResetBottomBtn">New Exam Paper</button>
@@ -880,7 +1412,7 @@ function renderExam() {
       const idx = Number(btn.dataset.examSpeak);
       const entry = state.exam.ex2[idx];
       if (!entry) return;
-      speakWord(entry.item.word, 0.88, entry.group === "back" ? "en-GB" : "en-US");
+      speakWord(entry.item.word, 0.88, entry.group === "front" ? "en-US" : "en-GB");
     });
   });
 
@@ -953,7 +1485,56 @@ function renderExam() {
       const idx = Number(btn.dataset.examSpeak3);
       const entry = state.exam.ex3[idx];
       if (!entry) return;
-      speakWord(entry.item.word, 0.88, entry.item.group === "back" ? "en-GB" : "en-US");
+      speakWord(entry.item.word, 0.88, entry.item.group === "front" ? "en-US" : "en-GB");
+    });
+  });
+
+  // Wire Exercise 4 inputs + quick-insert ending buttons
+  const ex4Inputs = Array.from(stageEl.querySelectorAll("[data-exam-ex4]"));
+  ex4Inputs.forEach(inp => {
+    const idx = Number(inp.dataset.examEx4);
+    inp.addEventListener("focus", () => {
+      state.exam.lastEx4Focus = idx;
+    });
+    inp.addEventListener("input", e => {
+      state.exam.ex4[idx].answer = e.target.value;
+    });
+  });
+
+  stageEl.querySelectorAll("[data-exam-insert4]").forEach(btn => {
+    btn.addEventListener("mousedown", e => e.preventDefault());
+    btn.addEventListener("click", () => {
+      const target = ex4Inputs[state.exam.lastEx4Focus] || ex4Inputs.find(el => !el.readOnly);
+      if (!target || target.readOnly) return;
+      const idx = Number(target.dataset.examEx4);
+      target.value = btn.dataset.examInsert4;
+      state.exam.ex4[idx].answer = target.value;
+      target.focus();
+      sound.playTick();
+    });
+  });
+
+  stageEl.querySelectorAll("[data-exam-speak4]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const entry = state.exam.ex4[Number(btn.dataset.examSpeak4)];
+      if (entry) speakWord(entry.item.word, 0.88, "en-GB");
+    });
+  });
+
+  // Wire Exercise 5 inputs
+  stageEl.querySelectorAll("[data-exam-ex5]").forEach(inp => {
+    const idx = Number(inp.dataset.examEx5);
+    inp.addEventListener("input", e => {
+      state.exam.ex5[idx].answer = e.target.value;
+    });
+  });
+
+  // Wire Exercise 6 and 7 inputs
+  [6, 7].forEach(n => {
+    stageEl.querySelectorAll(`[data-exam-ex${n}]`).forEach((inp, idx) => {
+      inp.addEventListener("input", e => {
+        state.exam[`ex${n}`][idx].answer = e.target.value;
+      });
     });
   });
 
@@ -2763,6 +3344,7 @@ function bindVowelSubTabs() {
 // MODE 0D: BACK VOWELS /uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]
 // ============================================================
 const BACK_VOWEL_IDS = ["uː", "ʊ", "ɔː", "ɒ", "a:"];
+const CENTRAL_VOWEL_IDS = ["ɜː", "ə", "ʌ"];
 const BACK_BUILD_ROWS = [
   { key: "selSymbol", label: "1. Phonetic Symbol", options: BACK_VOWEL_IDS, isIpa: true },
   { key: "selQuantity", label: "2. Quantity (Length)", options: VOWEL_QUANTITIES, isIpa: false },
@@ -2770,6 +3352,108 @@ const BACK_BUILD_ROWS = [
   { key: "selBackness", label: "4. Quality — Tongue Position", options: VOWEL_BACKNESSES, isIpa: false },
   { key: "selRounding", label: "5. Quality — Lip Rounding", options: VOWEL_ROUNDINGS, isIpa: false }
 ];
+
+function formatCentralVowelAnswer(item) {
+  const sp = CENTRAL_VOWEL_SPECS[item.vowel];
+  return `${item.word} > ${sp.symbol}: ${sp.quality} (${sp.quantity})`;
+}
+
+function gradeCentralVowelTypedAnswer(rawInput, item) {
+  const spec = CENTRAL_VOWEL_SPECS[item.vowel];
+  let working = String(rawInput || "")
+    .toLowerCase()
+    .replace(/[>→=]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const wordRegex = new RegExp(`^${item.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b\\s*`, "i");
+  working = working.replace(wordRegex, "").trim();
+
+  let foundSymbol = null;
+  const symPatterns = [
+    { id: "ɜː", regex: /(?:\[|\/)?(?:ɜ|3)(?:ː|:)(?:\]|\/)?(?=\s|:|,|$)/i },
+    { id: "ə", regex: /(?:\[|\/)?ə(?:\]|\/)?(?=\s|:|,|$)/i },
+    { id: "ʌ", regex: /(?:\[|\/)?ʌ(?:\]|\/)?(?=\s|:|,|$)/i }
+  ];
+  for (const sp of symPatterns) {
+    if (sp.regex.test(working)) {
+      foundSymbol = sp.id;
+      working = working.replace(sp.regex, " ").replace(/\s+/g, " ").trim();
+      break;
+    }
+  }
+
+  working = working.replace(/[,:;./()[\]]+/g, " ").replace(/\s+/g, " ").trim();
+
+  let foundQuantity = null;
+  if (/\blong\b/i.test(working)) {
+    foundQuantity = "long";
+    working = working.replace(/\blong\b/i, " ").replace(/\s+/g, " ").trim();
+  } else if (/\bshort\b/i.test(working)) {
+    foundQuantity = "short";
+    working = working.replace(/\bshort\b/i, " ").replace(/\s+/g, " ").trim();
+  }
+
+  const heightPatterns = [
+    { label: "half-close", regex: /\bhalf[\s-]?close\b/i },
+    { label: "near-close", regex: /\bnear[\s-]?close\b/i },
+    { label: "close-mid", regex: /\bclose[\s-]?mid\b/i },
+    { label: "half-open", regex: /\bhalf[\s-]?open\b/i },
+    { label: "open-mid", regex: /\bopen[\s-]?mid\b/i },
+    { label: "near-open", regex: /\bnear[\s-]?open\b/i },
+    { label: "close", regex: /\bclose\b/i },
+    { label: "high", regex: /\bhigh\b/i },
+    { label: "mid", regex: /\bmid\b/i },
+    { label: "open", regex: /\bopen\b/i },
+    { label: "low", regex: /\blow\b/i }
+  ];
+  let foundHeight = null;
+  for (const hp of heightPatterns) {
+    if (hp.regex.test(working)) {
+      foundHeight = hp.label;
+      working = working.replace(hp.regex, " ").replace(/\s+/g, " ").trim();
+      break;
+    }
+  }
+
+  let foundBackness = null;
+  for (const bk of VOWEL_BACKNESSES) {
+    const rx = new RegExp(`\\b${bk}\\b`, "i");
+    if (rx.test(working)) {
+      foundBackness = bk;
+      working = working.replace(rx, " ").replace(/\s+/g, " ").trim();
+      break;
+    }
+  }
+
+  let foundRounding = null;
+  if (/\bunrounded\b/i.test(working)) {
+    foundRounding = "unrounded";
+    working = working.replace(/\bunrounded\b/i, " ").replace(/\s+/g, " ").trim();
+  } else if (/\bspread\b/i.test(working)) {
+    foundRounding = "unrounded";
+    working = working.replace(/\bspread\b/i, " ").replace(/\s+/g, " ").trim();
+  } else if (/\brounded\b/i.test(working)) {
+    foundRounding = "rounded";
+    working = working.replace(/\brounded\b/i, " ").replace(/\s+/g, " ").trim();
+  }
+
+  const leftover = working
+    .replace(/\b(vowel|stressed|unstressed|weak|tense|lax|schwa|wedge)\b/gi, "")
+    .replace(/^-+|-+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const symbolOk = foundSymbol === spec.id;
+  const quantityOk = foundQuantity === spec.quantity;
+  const heightOk = foundHeight !== null && spec.heightAccepted.includes(foundHeight);
+  const backnessOk = foundBackness === spec.backness;
+  const roundingOk = foundRounding === spec.rounding;
+  const noExtra = leftover.length === 0;
+  const ok = symbolOk && quantityOk && heightOk && backnessOk && roundingOk && noExtra;
+
+  return { ok, symbolOk, quantityOk, heightOk, backnessOk, roundingOk, noExtra, leftover };
+}
 
 function formatBackVowelAnswer(item) {
   const sp = BACK_VOWEL_SPECS[item.vowel];
@@ -5091,6 +5775,6 @@ window.addEventListener("keydown", e => {
 syncTopbarControls();
 updateGlobalMasteryUI();
 initExamPaper(true);
-kbdHintEl.textContent = "Mock Exam: Tab between answers • Click Submit Exam to grade all 12";
+kbdHintEl.textContent = "Mock Exam: Tab between answers • Click Submit Exam to grade all 7 exercises";
 render();
 })();

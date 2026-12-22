@@ -925,7 +925,85 @@ window.PhonemeData = (() => {
     }))
   ];
 
-  // Pure front & back vowel transcription words (NO schwas, NO central vowels, NO diphthongs)
+  // ---- Central vowels (shared with central-vowels page) ----
+  const CENTRAL_VOWEL_SPECS = {
+    "ɜː": {
+      id: "ɜː",
+      symbol: "[ɜː]",
+      quality: "mid central unrounded",
+      quantity: "long",
+      height: "mid",
+      heightAccepted: ["mid", "open-mid", "half-open"],
+      backness: "central",
+      rounding: "unrounded"
+    },
+    "ə": {
+      id: "ə",
+      symbol: "[ə]",
+      quality: "mid central unrounded",
+      quantity: "short",
+      height: "mid",
+      heightAccepted: ["mid", "half-close", "open-mid"],
+      backness: "central",
+      rounding: "unrounded"
+    },
+    "ʌ": {
+      id: "ʌ",
+      symbol: "[ʌ]",
+      quality: "open-mid central unrounded",
+      quantity: "short",
+      height: "open-mid",
+      heightAccepted: ["open-mid", "half-open", "open", "mid"],
+      backness: "central",
+      rounding: "unrounded"
+    }
+  };
+
+  const CENTRAL_VOWEL_WORDS = [
+    // [ɜː] (12)
+    { word: "bird", ipa: "[bɜːd]", vowel: "ɜː", tip: "RP 'ir' in a stressed syllable is long [ɜː] (silent 'r').", pairWord: "bud", pairVowel: "ʌ", pairIpa: "[bʌd]" },
+    { word: "nurse", ipa: "[nɜːs]", vowel: "ɜː", tip: "RP 'ur' is long mid central [ɜː]." },
+    { word: "girl", ipa: "[gɜːl]", vowel: "ɜː", tip: "RP 'ir' is long [ɜː] (no /r/ sound)." },
+    { word: "turn", ipa: "[tɜːn]", vowel: "ɜː", tip: "RP 'ur' is long [ɜː] (silent 'r')." },
+    { word: "her", ipa: "[hɜː]", vowel: "ɜː", tip: "Stressed 'er' in RP is long [ɜː]." },
+    { word: "word", ipa: "[wɜːd]", vowel: "ɜː", tip: "Trap: 'wor' is pronounced with long [ɜː], not [ɔː]." },
+    { word: "work", ipa: "[wɜːk]", vowel: "ɜː", tip: "Trap: 'wor' = [wɜː] in RP." },
+    { word: "learn", ipa: "[lɜːn]", vowel: "ɜː", tip: "Trap: 'ear' in 'learn' is long [ɜː]." },
+    { word: "earth", ipa: "[ɜːθ]", vowel: "ɜː", tip: "Initial 'ear' in 'earth' is long [ɜː]." },
+    { word: "shirt", ipa: "[ʃɜːt]", vowel: "ɜː", tip: "RP 'ir' is long [ɜː].", pairWord: "shut", pairVowel: "ʌ", pairIpa: "[ʃʌt]" },
+    { word: "fern", ipa: "[fɜːn]", vowel: "ɜː", tip: "RP 'er' in a stressed syllable is long [ɜː]." },
+    { word: "hurt", ipa: "[hɜːt]", vowel: "ɜː", tip: "RP 'ur' is long [ɜː].", pairWord: "hut", pairVowel: "ʌ", pairIpa: "[hʌt]" },
+
+    // [ə] (12) — highlighted target syllable in unstressed position
+    { word: "about", ipa: "[əbaʊt]", vowel: "ə", tip: "Initial unstressed 'a-' is always schwa [ə]." },
+    { word: "ago", ipa: "[əgəʊ]", vowel: "ə", tip: "Unstressed first syllable 'a-' is schwa [ə]." },
+    { word: "sofa", ipa: "[səʊfə]", vowel: "ə", tip: "Final unstressed '-a' is schwa [ə]." },
+    { word: "teacher", ipa: "[tiːtʃə]", vowel: "ə", tip: "Final unstressed '-er' in RP is schwa [ə]." },
+    { word: "doctor", ipa: "[dɒktə]", vowel: "ə", tip: "Final unstressed '-or' in RP is schwa [ə]." },
+    { word: "banana", ipa: "[bənaːnə]", vowel: "ə", tip: "Both unstressed 'a' vowels are schwa [ə]." },
+    { word: "ahead", ipa: "[əhed]", vowel: "ə", tip: "Unstressed initial 'a-' is schwa [ə]." },
+    { word: "across", ipa: "[əkrɒs]", vowel: "ə", tip: "Unstressed initial 'a-' is schwa [ə]." },
+    { word: "sister", ipa: "[sɪstə]", vowel: "ə", tip: "Final unstressed '-er' in RP is schwa [ə]." },
+    { word: "zebra", ipa: "[ziːbrə]", vowel: "ə", tip: "Final unstressed '-a' is schwa [ə]." },
+    { word: "apart", ipa: "[əpaːt]", vowel: "ə", tip: "Unstressed initial 'a-' is schwa [ə]." },
+    { word: "father", ipa: "[faːðə]", vowel: "ə", tip: "Final unstressed '-er' in RP is schwa [ə]." },
+
+    // [ʌ] (12)
+    { word: "cup", ipa: "[kʌp]", vowel: "ʌ", tip: "Stressed 'u' in a closed syllable is short [ʌ]." },
+    { word: "bus", ipa: "[bʌs]", vowel: "ʌ", tip: "Stressed 'u' is short open-mid central [ʌ]." },
+    { word: "sun", ipa: "[sʌn]", vowel: "ʌ", tip: "Stressed 'u' is short [ʌ]." },
+    { word: "cut", ipa: "[kʌt]", vowel: "ʌ", tip: "Stressed 'u' is short [ʌ]." },
+    { word: "hut", ipa: "[hʌt]", vowel: "ʌ", tip: "Stressed 'u' is short [ʌ].", pairWord: "hurt", pairVowel: "ɜː", pairIpa: "[hɜːt]" },
+    { word: "bud", ipa: "[bʌd]", vowel: "ʌ", tip: "Stressed 'u' is short [ʌ].", pairWord: "bird", pairVowel: "ɜː", pairIpa: "[bɜːd]" },
+    { word: "shut", ipa: "[ʃʌt]", vowel: "ʌ", tip: "Stressed 'u' is short [ʌ].", pairWord: "shirt", pairVowel: "ɜː", pairIpa: "[ʃɜːt]" },
+    { word: "love", ipa: "[lʌv]", vowel: "ʌ", tip: "Trap: 'o' in 'love' is short [ʌ]." },
+    { word: "come", ipa: "[kʌm]", vowel: "ʌ", tip: "Trap: 'o' in 'come' is short [ʌ]." },
+    { word: "some", ipa: "[sʌm]", vowel: "ʌ", tip: "Trap: 'o' in 'some' is short [ʌ]." },
+    { word: "touch", ipa: "[tʌtʃ]", vowel: "ʌ", tip: "Trap: 'ou' in 'touch' is short [ʌ]." },
+    { word: "blood", ipa: "[blʌd]", vowel: "ʌ", tip: "Trap: 'oo' in 'blood' is short [ʌ]!" }
+  ];
+
+  // Pure front, back & central vowel transcription words (NO schwas, NO central vowels, NO diphthongs)
   const EXAM_VOWEL_TRANSCRIPTION_WORDS = [
     // Front vowels: [i:], [i], [e], [æ]
     { word: "geese", ipa: "gi:s", vowel: "i:", group: "front", note: "[g] + long close front [i:] + [s]" },
@@ -1094,7 +1172,53 @@ window.PhonemeData = (() => {
     { word: "palm", ipa: "pa:m", vowel: "a:", group: "back", note: "Silent 'l': [p] + long [a:] + [m]" },
     { word: "half", ipa: "ha:f", vowel: "a:", group: "back", note: "Silent 'l': [h] + long [a:] + [f]" },
     { word: "laugh", ipa: "la:f", vowel: "a:", group: "back", note: "RP: 'au' = [a:], 'gh' = [f]" },
-    { word: "shark", ipa: "ʃa:k", vowel: "a:", group: "back", note: "[ʃ] + long [a:] + [k]" }
+    { word: "shark", ipa: "ʃa:k", vowel: "a:", group: "back", note: "[ʃ] + long [a:] + [k]" },
+    // Central vowels: [ɜː], [ə], [ʌ]
+  { word: "bird", ipa: "bɜːd", vowel: "ɜː", group: "central", note: "RP non-rhotic: [b] + long [ɜː] + [d]" },
+  { word: "nurse", ipa: "nɜːs", vowel: "ɜː", group: "central", note: "RP non-rhotic: [n] + long [ɜː] + [s]" },
+  { word: "girl", ipa: "gɜːl", vowel: "ɜː", group: "central", note: "RP non-rhotic: [g] + long [ɜː] + [l]" },
+  { word: "turn", ipa: "tɜːn", vowel: "ɜː", group: "central", note: "RP non-rhotic: [t] + long [ɜː] + [n]" },
+  { word: "her", ipa: "hɜː", vowel: "ɜː", group: "central", note: "RP non-rhotic: [h] + long [ɜː]" },
+  { word: "word", ipa: "wɜːd", vowel: "ɜː", group: "central", note: "Trap: 'wor' = [wɜː]" },
+  { word: "work", ipa: "wɜːk", vowel: "ɜː", group: "central", note: "Trap: 'wor' = [wɜː] + [k]" },
+  { word: "learn", ipa: "lɜːn", vowel: "ɜː", group: "central", note: "Trap: 'ear' = [ɜː]" },
+  { word: "earth", ipa: "ɜːθ", vowel: "ɜː", group: "central", note: "Long [ɜː] + interdental [θ]" },
+  { word: "shirt", ipa: "ʃɜːt", vowel: "ɜː", group: "central", note: "Palato-alveolar [ʃ] + long [ɜː] + [t]" },
+  { word: "fern", ipa: "fɜːn", vowel: "ɜː", group: "central", note: "[f] + long [ɜː] + [n]" },
+  { word: "hurt", ipa: "hɜːt", vowel: "ɜː", group: "central", note: "[h] + long [ɜː] + [t]" },
+  { word: "burn", ipa: "bɜːn", vowel: "ɜː", group: "central", note: "[b] + long [ɜː] + [n]" },
+  { word: "fur", ipa: "fɜː", vowel: "ɜː", group: "central", note: "RP non-rhotic: [f] + long [ɜː]" },
+  { word: "church", ipa: "tʃɜːtʃ", vowel: "ɜː", group: "central", note: "Affricate [tʃ] + long [ɜː] + [tʃ]" },
+  { word: "teacher", ipa: "tiːtʃə", vowel: "ə", group: "central", note: "[tiːtʃ] + unstressed '-er' [ə]" },
+  { word: "doctor", ipa: "dɒktə", vowel: "ə", group: "central", note: "[dɒkt] + unstressed '-or' [ə]" },
+  { word: "father", ipa: "faːðə", vowel: "ə", group: "central", note: "[faːð] + unstressed '-er' [ə]" },
+  { word: "mother", ipa: "mʌðə", vowel: "ə", group: "central", note: "Stressed [ʌ] + unstressed [ə]" },
+  { word: "brother", ipa: "brʌðə", vowel: "ə", group: "central", note: "Stressed [ʌ] + unstressed [ə]" },
+  { word: "ahead", ipa: "əhed", vowel: "ə", group: "central", note: "Unstressed [ə] + [hed]" },
+  { word: "across", ipa: "əkrɒs", vowel: "ə", group: "central", note: "Unstressed [ə] + [krɒs]" },
+  { word: "apart", ipa: "əpaːt", vowel: "ə", group: "central", note: "Unstressed [ə] + [paːt]" },
+  { word: "banana", ipa: "bənaːnə", vowel: "ə", group: "central", note: "[b] + [ə] + [naːn] + [ə]" },
+  { word: "zebra", ipa: "ziːbrə", vowel: "ə", group: "central", note: "[ziːbr] + unstressed [ə]" },
+  { word: "better", ipa: "betə", vowel: "ə", group: "central", note: "[bet] + unstressed [ə]" },
+  { word: "sister", ipa: "sistə", vowel: "ə", group: "central", note: "[sist] + unstressed [ə]" },
+  { word: "water", ipa: "wɔːtə", vowel: "ə", group: "central", note: "[wɔːt] + unstressed [ə]" },
+  { word: "ever", ipa: "evə", vowel: "ə", group: "central", note: "[ev] + unstressed [ə]" },
+  { word: "letter", ipa: "letə", vowel: "ə", group: "central", note: "[let] + unstressed [ə]" },
+  { word: "cup", ipa: "kʌp", vowel: "ʌ", group: "central", note: "[k] + short stressed [ʌ] + [p]" },
+  { word: "bus", ipa: "bʌs", vowel: "ʌ", group: "central", note: "[b] + short stressed [ʌ] + [s]" },
+  { word: "sun", ipa: "sʌn", vowel: "ʌ", group: "central", note: "[s] + short stressed [ʌ] + [n]" },
+  { word: "cut", ipa: "kʌt", vowel: "ʌ", group: "central", note: "[k] + short stressed [ʌ] + [t]" },
+  { word: "hut", ipa: "hʌt", vowel: "ʌ", group: "central", note: "[h] + short stressed [ʌ] + [t]" },
+  { word: "bud", ipa: "bʌd", vowel: "ʌ", group: "central", note: "[b] + short stressed [ʌ] + [d]" },
+  { word: "shut", ipa: "ʃʌt", vowel: "ʌ", group: "central", note: "Palato-alveolar [ʃ] + short [ʌ] + [t]" },
+  { word: "love", ipa: "lʌv", vowel: "ʌ", group: "central", note: "Trap: 'o' in 'love' is [ʌ]" },
+  { word: "come", ipa: "kʌm", vowel: "ʌ", group: "central", note: "Trap: 'o' in 'come' is [ʌ]" },
+  { word: "some", ipa: "sʌm", vowel: "ʌ", group: "central", note: "Trap: 'o' in 'some' is [ʌ]" },
+  { word: "touch", ipa: "tʌtʃ", vowel: "ʌ", group: "central", note: "Trap: 'ou' = [ʌ] + affricate [tʃ]" },
+  { word: "blood", ipa: "blʌd", vowel: "ʌ", group: "central", note: "Trap: 'oo' in 'blood' is [ʌ]" },
+  { word: "luck", ipa: "lʌk", vowel: "ʌ", group: "central", note: "[l] + short [ʌ] + [k]" },
+  { word: "run", ipa: "rʌn", vowel: "ʌ", group: "central", note: "[r] + short [ʌ] + [n]" },
+  { word: "jump", ipa: "dʒʌmp", vowel: "ʌ", group: "central", note: "Voiced affricate [dʒ] + [ʌ] + [mp]" }
   ];
 
   return {
@@ -1112,6 +1236,8 @@ window.PhonemeData = (() => {
     BACK_VOWEL_PAIRS,
     BACK_LISTEN_PAIRS,
     BACK_VOWEL_WORDS,
+    CENTRAL_VOWEL_SPECS,
+    CENTRAL_VOWEL_WORDS,
     EXAM_VOWEL_TRANSCRIPTION_WORDS,
     formatDescription,
     getSmartDistractors,

@@ -1786,6 +1786,10 @@ body {
   gap: 12px;
 }
 
+.exam-item-row.is-wide {
+  grid-template-columns: 175px 1fr;
+}
+
 .exam-prompt-token {
   display: flex;
   align-items: center;
@@ -1912,7 +1916,8 @@ body {
   .typing-breakdown.five-col {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .exam-item-row {
+  .exam-item-row,
+  .exam-item-row.is-wide {
     grid-template-columns: 1fr;
     gap: 6px;
   }
