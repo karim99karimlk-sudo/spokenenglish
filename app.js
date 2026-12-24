@@ -80,7 +80,7 @@ const state = {
     paperNum: 1,
     ex1: [], // [{ phoneme, answer, result }]
     ex2: [], // [{ item, group, answer, result }]
-    ex3: [], // [{ item, answer, result }] — transcribe front, back & central vowels
+    ex3: [], // [{ item, answer, result }] — transcribe front, back, central vowels & diphthongs
     ex4: [], // [{ item, answer, result }] — verb ending pronunciation
     ex5: [], // [{ item, answer, result }] — syllable division
     ex6: [], // [{ item, answer, result }] — word stress
@@ -110,7 +110,7 @@ const state = {
   },
 
   vowels: {
-    subMode: "build", // build | type | listen | odd
+    subMode: "type", // type | build | listen | odd
     slowSpeech: false,
     queue: [],
     totalInDeck: 0,
@@ -237,6 +237,41 @@ function gradeExamTranscription(rawInput, item) {
   };
 }
 
+const EXAM_DIPHTHONG_IDS = ["ɪə", "eə", "ʊə", "eɪ", "aɪ", "ɔɪ", "əʊ", "aʊ"];
+
+const EXAM_DIPHTHONG_TRANSCRIPTION_WORDS = [
+  { word: "peer", ipa: "pɪə", vowel: "ɪə", group: "diphthong", note: "Centring diphthong /ɪə/" },
+  { word: "here", ipa: "hɪə", vowel: "ɪə", group: "diphthong", note: "Centring diphthong /ɪə/" },
+  { word: "near", ipa: "nɪə", vowel: "ɪə", group: "diphthong", note: "Centring diphthong /ɪə/" },
+  { word: "beer", ipa: "bɪə", vowel: "ɪə", group: "diphthong", note: "Centring diphthong /ɪə/" },
+  { word: "pair", ipa: "peə", vowel: "eə", group: "diphthong", note: "Centring diphthong /eə/" },
+  { word: "care", ipa: "keə", vowel: "eə", group: "diphthong", note: "Centring diphthong /eə/" },
+  { word: "chair", ipa: "tʃeə", vowel: "eə", group: "diphthong", note: "Centring diphthong /eə/" },
+  { word: "bear", ipa: "beə", vowel: "eə", group: "diphthong", note: "Centring diphthong /eə/" },
+  { word: "poor", ipa: "pʊə", vowel: "ʊə", group: "diphthong", note: "Centring diphthong /ʊə/" },
+  { word: "tour", ipa: "tʊə", vowel: "ʊə", group: "diphthong", note: "Centring diphthong /ʊə/" },
+  { word: "cure", ipa: "kjʊə", vowel: "ʊə", group: "diphthong", note: "Centring diphthong /ʊə/" },
+  { word: "bay", ipa: "beɪ", vowel: "eɪ", group: "diphthong", note: "Closing diphthong /eɪ/" },
+  { word: "day", ipa: "deɪ", vowel: "eɪ", group: "diphthong", note: "Closing diphthong /eɪ/" },
+  { word: "rain", ipa: "reɪn", vowel: "eɪ", group: "diphthong", note: "Closing diphthong /eɪ/" },
+  { word: "make", ipa: "meɪk", vowel: "eɪ", group: "diphthong", note: "Closing diphthong /eɪ/" },
+  { word: "time", ipa: "taɪm", vowel: "aɪ", group: "diphthong", note: "Closing diphthong /aɪ/" },
+  { word: "high", ipa: "haɪ", vowel: "aɪ", group: "diphthong", note: "Closing diphthong /aɪ/" },
+  { word: "my", ipa: "maɪ", vowel: "aɪ", group: "diphthong", note: "Closing diphthong /aɪ/" },
+  { word: "boy", ipa: "bɔɪ", vowel: "ɔɪ", group: "diphthong", note: "Closing diphthong /ɔɪ/" },
+  { word: "toy", ipa: "tɔɪ", vowel: "ɔɪ", group: "diphthong", note: "Closing diphthong /ɔɪ/" },
+  { word: "coin", ipa: "kɔɪn", vowel: "ɔɪ", group: "diphthong", note: "Closing diphthong /ɔɪ/" },
+  { word: "voice", ipa: "vɔɪs", vowel: "ɔɪ", group: "diphthong", note: "Closing diphthong /ɔɪ/" },
+  { word: "know", ipa: "nəʊ", vowel: "əʊ", group: "diphthong", note: "Closing diphthong /əʊ/" },
+  { word: "go", ipa: "gəʊ", vowel: "əʊ", group: "diphthong", note: "Closing diphthong /əʊ/" },
+  { word: "home", ipa: "həʊm", vowel: "əʊ", group: "diphthong", note: "Closing diphthong /əʊ/" },
+  { word: "boat", ipa: "bəʊt", vowel: "əʊ", group: "diphthong", note: "Closing diphthong /əʊ/" },
+  { word: "now", ipa: "naʊ", vowel: "aʊ", group: "diphthong", note: "Closing diphthong /aʊ/" },
+  { word: "house", ipa: "haʊs", vowel: "aʊ", group: "diphthong", note: "Closing diphthong /aʊ/" },
+  { word: "town", ipa: "taʊn", vowel: "aʊ", group: "diphthong", note: "Closing diphthong /aʊ/" },
+  { word: "loud", ipa: "laʊd", vowel: "aʊ", group: "diphthong", note: "Closing diphthong /aʊ/" }
+];
+
 // ---------- Exercise 4: verb endings (-s/-es and -ed) ----------
 // sound: "s" | "z" | "iz" (plural/3rd person) ; "t" | "d" | "id" (past tense)
 const EXAM_VERB_ENDING_WORDS = {
@@ -360,48 +395,48 @@ const EXAM_SYLLABLE_WORDS = [
   { word: "brainstorm", parts: ["brain/storm"] },
   { word: "remarkable", parts: ["re/mark/a/ble"] },
   { word: "entertainment", parts: ["en/ter/tain/ment"] },
-    { word: "sunset", parts: ["sun/set"] }, { word: "rabbit", parts: ["rab/bit"] },
-    { word: "window", parts: ["win/dow"] }, { word: "picnic", parts: ["pic/nic"] },
-    { word: "monster", parts: ["mon/ster"] }, { word: "napkin", parts: ["nap/kin"] },
-    { word: "tennis", parts: ["ten/nis"] }, { word: "doctor", parts: ["doc/tor"] },
-    { word: "market", parts: ["mar/ket"] }, { word: "pencil", parts: ["pen/cil"] },
-    { word: "classroom", parts: ["class/room"] }, { word: "notebook", parts: ["note/book"] },
-    { word: "football", parts: ["foot/ball"] }, { word: "postcard", parts: ["post/card"] },
-    { word: "bookshop", parts: ["book/shop"] }, { word: "railway", parts: ["rail/way"] },
-    { word: "sister", parts: ["sis/ter"] }, { word: "winter", parts: ["win/ter"] },
-    { word: "person", parts: ["per/son"] }, { word: "forget", parts: ["for/get"] },
-    { word: "until", parts: ["un/til"] }, { word: "after", parts: ["af/ter"] },
-    { word: "invent", parts: ["in/vent"] }, { word: "contain", parts: ["con/tain"] },
-    { word: "complete", parts: ["com/plete"] }, { word: "explain", parts: ["ex/plain"] },
-    { word: "discuss", parts: ["dis/cuss"] }, { word: "protect", parts: ["pro/tect"] },
-    { word: "fantastic", parts: ["fan/tas/tic"] }, { word: "important", parts: ["im/por/tant"] },
-    { word: "remember", parts: ["re/mem/ber"] }, { word: "september", parts: ["sep/tem/ber"] },
-    { word: "importance", parts: ["im/por/tance"] }, { word: "consistent", parts: ["con/sist/ent", "con/sis/tent"] },
-    { word: "attention", parts: ["at/ten/tion"] }, { word: "collection", parts: ["col/lec/tion"] },
-    { word: "invention", parts: ["in/ven/tion"] }, { word: "prevention", parts: ["pre/ven/tion"] },
-    { word: "destruction", parts: ["de/struc/tion", "des/truc/tion"] },
-    { word: "apple", parts: ["ap/ple"] }, { word: "table", parts: ["ta/ble"] },
-    { word: "paper", parts: ["pa/per"] }, { word: "water", parts: ["wa/ter"] },
-    { word: "garden", parts: ["gar/den"] }, { word: "music", parts: ["mu/sic"] },
-    { word: "planet", parts: ["plan/et"] }, { word: "river", parts: ["riv/er"] },
-    { word: "ticket", parts: ["tick/et"] }, { word: "basket", parts: ["bas/ket"] },
-    { word: "number", parts: ["num/ber"] }, { word: "summer", parts: ["sum/mer"] },
-    { word: "dinner", parts: ["din/ner"] }, { word: "butter", parts: ["but/ter"] },
-    { word: "letter", parts: ["let/ter"] }, { word: "cotton", parts: ["cot/ton"] },
-    { word: "button", parts: ["but/ton"] }, { word: "carpet", parts: ["car/pet"] },
-    { word: "sunrise", parts: ["sun/rise"] }, { word: "airplane", parts: ["air/plane"] },
-    { word: "rainbow", parts: ["rain/bow"] }, { word: "airport", parts: ["air/port"] },
-    { word: "sunlight", parts: ["sun/light"] }, { word: "homework", parts: ["home/work"] },
-    { word: "backpack", parts: ["back/pack"] }, { word: "animal", parts: ["an/i/mal"] },
-    { word: "banana", parts: ["ba/na/na"] }, { word: "tomato", parts: ["to/ma/to"] },
-    { word: "potato", parts: ["po/ta/to"] }, { word: "calendar", parts: ["cal/en/dar"] },
-    { word: "elephant", parts: ["el/e/phant"] }, { word: "bicycle", parts: ["bi/cy/cle"] },
-    { word: "umbrella", parts: ["um/brel/la"] }, { word: "chocolate", parts: ["choc/o/late", "choco/late"] },
-    { word: "festival", parts: ["fes/ti/val"] }, { word: "hospital", parts: ["hos/pi/tal"] },
-    { word: "discover", parts: ["dis/cov/er"] }, { word: "consider", parts: ["con/sid/er"] },
-    { word: "computer", parts: ["com/pu/ter"] }, { word: "tomorrow", parts: ["to/mor/row"] },
-    { word: "understand", parts: ["un/der/stand"] }, { word: "information", parts: ["in/for/ma/tion"] },
-    { word: "imagination", parts: ["i/mag/i/na/tion"] }
+  { word: "sunset", parts: ["sun/set"] }, { word: "rabbit", parts: ["rab/bit"] },
+  { word: "window", parts: ["win/dow"] }, { word: "picnic", parts: ["pic/nic"] },
+  { word: "monster", parts: ["mon/ster"] }, { word: "napkin", parts: ["nap/kin"] },
+  { word: "tennis", parts: ["ten/nis"] }, { word: "doctor", parts: ["doc/tor"] },
+  { word: "market", parts: ["mar/ket"] }, { word: "pencil", parts: ["pen/cil"] },
+  { word: "classroom", parts: ["class/room"] }, { word: "notebook", parts: ["note/book"] },
+  { word: "football", parts: ["foot/ball"] }, { word: "postcard", parts: ["post/card"] },
+  { word: "bookshop", parts: ["book/shop"] }, { word: "railway", parts: ["rail/way"] },
+  { word: "sister", parts: ["sis/ter"] }, { word: "winter", parts: ["win/ter"] },
+  { word: "person", parts: ["per/son"] }, { word: "forget", parts: ["for/get"] },
+  { word: "until", parts: ["un/til"] }, { word: "after", parts: ["af/ter"] },
+  { word: "invent", parts: ["in/vent"] }, { word: "contain", parts: ["con/tain"] },
+  { word: "complete", parts: ["com/plete"] }, { word: "explain", parts: ["ex/plain"] },
+  { word: "discuss", parts: ["dis/cuss"] }, { word: "protect", parts: ["pro/tect"] },
+  { word: "fantastic", parts: ["fan/tas/tic"] }, { word: "important", parts: ["im/por/tant"] },
+  { word: "remember", parts: ["re/mem/ber"] }, { word: "september", parts: ["sep/tem/ber"] },
+  { word: "importance", parts: ["im/por/tance"] }, { word: "consistent", parts: ["con/sist/ent", "con/sis/tent"] },
+  { word: "attention", parts: ["at/ten/tion"] }, { word: "collection", parts: ["col/lec/tion"] },
+  { word: "invention", parts: ["in/ven/tion"] }, { word: "prevention", parts: ["pre/ven/tion"] },
+  { word: "destruction", parts: ["de/struc/tion", "des/truc/tion"] },
+  { word: "apple", parts: ["ap/ple"] }, { word: "table", parts: ["ta/ble"] },
+  { word: "paper", parts: ["pa/per"] }, { word: "water", parts: ["wa/ter"] },
+  { word: "garden", parts: ["gar/den"] }, { word: "music", parts: ["mu/sic"] },
+  { word: "planet", parts: ["plan/et"] }, { word: "river", parts: ["riv/er"] },
+  { word: "ticket", parts: ["tick/et"] }, { word: "basket", parts: ["bas/ket"] },
+  { word: "number", parts: ["num/ber"] }, { word: "summer", parts: ["sum/mer"] },
+  { word: "dinner", parts: ["din/ner"] }, { word: "butter", parts: ["but/ter"] },
+  { word: "letter", parts: ["let/ter"] }, { word: "cotton", parts: ["cot/ton"] },
+  { word: "button", parts: ["but/ton"] }, { word: "carpet", parts: ["car/pet"] },
+  { word: "sunrise", parts: ["sun/rise"] }, { word: "airplane", parts: ["air/plane"] },
+  { word: "rainbow", parts: ["rain/bow"] }, { word: "airport", parts: ["air/port"] },
+  { word: "sunlight", parts: ["sun/light"] }, { word: "homework", parts: ["home/work"] },
+  { word: "backpack", parts: ["back/pack"] }, { word: "animal", parts: ["an/i/mal"] },
+  { word: "banana", parts: ["ba/na/na"] }, { word: "tomato", parts: ["to/ma/to"] },
+  { word: "potato", parts: ["po/ta/to"] }, { word: "calendar", parts: ["cal/en/dar"] },
+  { word: "elephant", parts: ["el/e/phant"] }, { word: "bicycle", parts: ["bi/cy/cle"] },
+  { word: "umbrella", parts: ["um/brel/la"] }, { word: "chocolate", parts: ["choc/o/late", "choco/late"] },
+  { word: "festival", parts: ["fes/ti/val"] }, { word: "hospital", parts: ["hos/pi/tal"] },
+  { word: "discover", parts: ["dis/cov/er"] }, { word: "consider", parts: ["con/sid/er"] },
+  { word: "computer", parts: ["com/pu/ter"] }, { word: "tomorrow", parts: ["to/mor/row"] },
+  { word: "understand", parts: ["un/der/stand"] }, { word: "information", parts: ["in/for/ma/tion"] },
+  { word: "imagination", parts: ["i/mag/i/na/tion"] }
 ];
 const EXAM_SYLLABLE_FIRST_SET = ["bestowed", "promotional", "commute", "carpooling"];
 
@@ -434,48 +469,48 @@ const EXAM_STRESS_WORDS = [
   { word: "environment", marked: ["enˈvironment"] },
   { word: "opportunity", marked: ["opporˈtunity"] },
   { word: "comfortable", marked: ["ˈcomfortable"] },
-    { word: "begin", verb: true, marked: ["beˈgin"] }, { word: "decide", verb: true, marked: ["deˈcide"] },
-    { word: "forget", verb: true, marked: ["forˈget"] }, { word: "invite", verb: true, marked: ["inˈvite"] },
-    { word: "arrive", verb: true, marked: ["arˈrive", "aˈrrive"] }, { word: "complete", verb: true, marked: ["comˈplete"] },
-    { word: "protect", verb: true, marked: ["proˈtect"] }, { word: "discuss", verb: true, marked: ["disˈcuss"] },
-    { word: "explain", verb: true, marked: ["exˈplain"] }, { word: "agree", verb: true, marked: ["aˈgree"] },
-    { word: "enjoy", verb: true, marked: ["enˈjoy"] }, { word: "repeat", verb: true, marked: ["reˈpeat"] },
-    { word: "teacher", marked: ["ˈteacher"] }, { word: "window", marked: ["ˈwindow"] },
-    { word: "happy", marked: ["ˈhappy"] }, { word: "student", marked: ["ˈstudent"] },
-    { word: "family", marked: ["ˈfamily"] }, { word: "hospital", marked: ["ˈhospital"] },
-    { word: "beautiful", marked: ["ˈbeautiful"] }, { word: "interesting", marked: ["ˈinteresting"] },
-    { word: "library", marked: ["ˈlibrary"] }, { word: "difficult", marked: ["ˈdifficult"] },
-    { word: "banana", marked: ["baˈnana"] }, { word: "computer", marked: ["comˈputer"] },
-    { word: "tomorrow", marked: ["toˈmorrow"] }, { word: "important", marked: ["imˈportant"] },
-    { word: "remember", marked: ["reˈmember"] }, { word: "together", marked: ["toˈgether"] },
-    { word: "fantastic", marked: ["fanˈtastic"] }, { word: "potato", marked: ["poˈtato"] },
-    { word: "information", marked: ["inforˈmation"] }, { word: "television", marked: ["ˈtelevision", "teleˈvision"] },
-    { word: "communication", marked: ["communiˈcation"] }, { word: "population", marked: ["popuˈlation"] },
-    { word: "conversation", marked: ["converˈsation"] }, { word: "biology", marked: ["biˈology"] },
-    { word: "geography", marked: ["geˈography"] }, { word: "democratic", marked: ["demoˈcratic"] },
-    { word: "scientific", marked: ["scienˈtific"] }, { word: "photographic", marked: ["photoˈgraphic"] },
-    { word: "Japanese", marked: ["Japaˈnese"] }, { word: "engineer", marked: ["engiˈneer"] },
-    { word: "referendum", marked: ["refeˈrendum"] },
-    { word: "answer", marked: ["ˈanswer"] }, { word: "apple", marked: ["ˈapple"] },
-    { word: "garden", marked: ["ˈgarden"] }, { word: "market", marked: ["ˈmarket"] },
-    { word: "music", marked: ["ˈmusic"] }, { word: "ticket", marked: ["ˈticket"] },
-    { word: "planet", marked: ["ˈplanet"] }, { word: "pocket", marked: ["ˈpocket"] },
-    { word: "coffee", marked: ["ˈcoffee"] }, { word: "table", marked: ["ˈtable"] },
-    { word: "become", verb: true, marked: ["beˈcome"] }, { word: "belong", verb: true, marked: ["beˈlong"] },
-    { word: "prepare", verb: true, marked: ["preˈpare"] }, { word: "receive", verb: true, marked: ["reˈceive"] },
-    { word: "believe", verb: true, marked: ["beˈlieve"] }, { word: "prefer", verb: true, marked: ["preˈfer"] },
-    { word: "permit", verb: true, marked: ["perˈmit"] }, { word: "allow", verb: true, marked: ["aˈllow", "alˈlow"] },
-    { word: "provide", verb: true, marked: ["proˈvide"] }, { word: "discover", verb: true, marked: ["disˈcover"] },
-    { word: "consider", verb: true, marked: ["conˈsider"] }, { word: "umbrella", marked: ["umˈbrella"] },
-    { word: "museum", marked: ["muˈseum"] }, { word: "hotel", marked: ["hoˈtel"] },
-    { word: "police", marked: ["poˈlice"] }, { word: "machine", marked: ["maˈchine"] },
-    { word: "guitar", marked: ["guiˈtar"] }, { word: "unique", marked: ["uˈnique"] },
-    { word: "antique", marked: ["anˈtique"] }, { word: "Chinese", marked: ["Chiˈnese"] },
-    { word: "employee", marked: ["employˈee"] }, { word: "refugee", marked: ["refuˈgee"] },
-    { word: "pioneer", marked: ["pioˈneer"] }, { word: "electric", marked: ["eˈlectric"] },
-    { word: "romantic", marked: ["roˈmantic"] }, { word: "athletic", marked: ["athˈletic"] },
-    { word: "ability", marked: ["aˈbility"] }, { word: "activity", marked: ["acˈtivity"] },
-    { word: "community", marked: ["comˈmunity"] }
+  { word: "begin", verb: true, marked: ["beˈgin"] }, { word: "decide", verb: true, marked: ["deˈcide"] },
+  { word: "forget", verb: true, marked: ["forˈget"] }, { word: "invite", verb: true, marked: ["inˈvite"] },
+  { word: "arrive", verb: true, marked: ["arˈrive", "aˈrrive"] }, { word: "complete", verb: true, marked: ["comˈplete"] },
+  { word: "protect", verb: true, marked: ["proˈtect"] }, { word: "discuss", verb: true, marked: ["disˈcuss"] },
+  { word: "explain", verb: true, marked: ["exˈplain"] }, { word: "agree", verb: true, marked: ["aˈgree"] },
+  { word: "enjoy", verb: true, marked: ["enˈjoy"] }, { word: "repeat", verb: true, marked: ["reˈpeat"] },
+  { word: "teacher", marked: ["ˈteacher"] }, { word: "window", marked: ["ˈwindow"] },
+  { word: "happy", marked: ["ˈhappy"] }, { word: "student", marked: ["ˈstudent"] },
+  { word: "family", marked: ["ˈfamily"] }, { word: "hospital", marked: ["ˈhospital"] },
+  { word: "beautiful", marked: ["ˈbeautiful"] }, { word: "interesting", marked: ["ˈinteresting"] },
+  { word: "library", marked: ["ˈlibrary"] }, { word: "difficult", marked: ["ˈdifficult"] },
+  { word: "banana", marked: ["baˈnana"] }, { word: "computer", marked: ["comˈputer"] },
+  { word: "tomorrow", marked: ["toˈmorrow"] }, { word: "important", marked: ["imˈportant"] },
+  { word: "remember", marked: ["reˈmember"] }, { word: "together", marked: ["toˈgether"] },
+  { word: "fantastic", marked: ["fanˈtastic"] }, { word: "potato", marked: ["poˈtato"] },
+  { word: "information", marked: ["inforˈmation"] }, { word: "television", marked: ["ˈtelevision", "teleˈvision"] },
+  { word: "communication", marked: ["communiˈcation"] }, { word: "population", marked: ["popuˈlation"] },
+  { word: "conversation", marked: ["converˈsation"] }, { word: "biology", marked: ["biˈology"] },
+  { word: "geography", marked: ["geˈography"] }, { word: "democratic", marked: ["demoˈcratic"] },
+  { word: "scientific", marked: ["scienˈtific"] }, { word: "photographic", marked: ["photoˈgraphic"] },
+  { word: "Japanese", marked: ["Japaˈnese"] }, { word: "engineer", marked: ["engiˈneer"] },
+  { word: "referendum", marked: ["refeˈrendum"] },
+  { word: "answer", marked: ["ˈanswer"] }, { word: "apple", marked: ["ˈapple"] },
+  { word: "garden", marked: ["ˈgarden"] }, { word: "market", marked: ["ˈmarket"] },
+  { word: "music", marked: ["ˈmusic"] }, { word: "ticket", marked: ["ˈticket"] },
+  { word: "planet", marked: ["ˈplanet"] }, { word: "pocket", marked: ["ˈpocket"] },
+  { word: "coffee", marked: ["ˈcoffee"] }, { word: "table", marked: ["ˈtable"] },
+  { word: "become", verb: true, marked: ["beˈcome"] }, { word: "belong", verb: true, marked: ["beˈlong"] },
+  { word: "prepare", verb: true, marked: ["preˈpare"] }, { word: "receive", verb: true, marked: ["reˈceive"] },
+  { word: "believe", verb: true, marked: ["beˈlieve"] }, { word: "prefer", verb: true, marked: ["preˈfer"] },
+  { word: "permit", verb: true, marked: ["perˈmit"] }, { word: "allow", verb: true, marked: ["aˈllow", "alˈlow"] },
+  { word: "provide", verb: true, marked: ["proˈvide"] }, { word: "discover", verb: true, marked: ["disˈcover"] },
+  { word: "consider", verb: true, marked: ["conˈsider"] }, { word: "umbrella", marked: ["umˈbrella"] },
+  { word: "museum", marked: ["muˈseum"] }, { word: "hotel", marked: ["hoˈtel"] },
+  { word: "police", marked: ["poˈlice"] }, { word: "machine", marked: ["maˈchine"] },
+  { word: "guitar", marked: ["guiˈtar"] }, { word: "unique", marked: ["uˈnique"] },
+  { word: "antique", marked: ["anˈtique"] }, { word: "Chinese", marked: ["Chiˈnese"] },
+  { word: "employee", marked: ["employˈee"] }, { word: "refugee", marked: ["refuˈgee"] },
+  { word: "pioneer", marked: ["pioˈneer"] }, { word: "electric", marked: ["eˈlectric"] },
+  { word: "romantic", marked: ["roˈmantic"] }, { word: "athletic", marked: ["athˈletic"] },
+  { word: "ability", marked: ["aˈbility"] }, { word: "activity", marked: ["acˈtivity"] },
+  { word: "community", marked: ["comˈmunity"] }
 ];
 const EXAM_STRESS_FIRST_SET = ["comment", "loveable", "ethnography", "camera"];
 
@@ -666,13 +701,22 @@ function initExamPaper(isFirst = false) {
   }));
   const usedInEx2 = new Set(ex.ex2.map(e => e.item.word.toLowerCase()));
 
-  // Exercise 3: 4 random words to transcribe, same front/back/central mix
-  ex.ex3 = shuffle(pickVowelMix().map(({ vw, group }) => {
+  // Exercise 3: 4 random words to transcribe = 1 front + 1 back + 1 central + 1 diphthong
+  const ex3Monophthongs = [
+    { vw: shuffle(FRONT_VOWELS)[0], group: "front" },
+    { vw: shuffle(BACK_VOWEL_IDS)[0], group: "back" },
+    { vw: shuffle(CENTRAL_VOWEL_IDS)[0], group: "central" }
+  ].map(({ vw, group }) => {
     const all = EXAM_VOWEL_TRANSCRIPTION_WORDS.filter(w => w.group === group && w.vowel === vw);
     const pool = all.filter(w => !usedInEx2.has(w.word.toLowerCase()));
     const src = pool.length ? pool : all;
     return { item: src[Math.floor(Math.random() * src.length)], answer: "", result: null };
-  }));
+  });
+  const ex3DiphthongItem = shuffle(EXAM_DIPHTHONG_TRANSCRIPTION_WORDS)[0];
+  ex.ex3 = shuffle([
+    ...ex3Monophthongs,
+    { item: ex3DiphthongItem, answer: "", result: null }
+  ]);
 
   // Exercise 4: 4 verb endings = 2 past-tense (-ed) + 2 present (-s/-es), two different sounds in each family
   const ex4Pick = family => shuffle(EXAM_VERB_SOUNDS[family]).slice(0, 2).map(snd => {
@@ -937,15 +981,15 @@ function renderExam() {
         </div>
       </section>
 
-      <!-- Exercise 3: Transcribe (Front, Back & Central Vowels) -->
+      <!-- Exercise 3: Transcribe (Front, Back, Central Vowels & Diphthongs) -->
       <section class="exam-section">
         <div class="exam-section-head">
           <h2>
             <span class="exam-num-badge">Exercise 3</span>
-            Transcribe the following words (front, back &amp; central vowels only)
+            Transcribe the following words (front, back, central vowels &amp; diphthongs)
           </h2>
           <p class="exam-instruction">
-            Click a box and use the on-screen IPA keyboard below (or type directly). e.g. <code>geese → [gi:s]</code>, <code>car → [ka:]</code>
+            Click a box and use the on-screen IPA keyboard below (or type directly). e.g. <code>geese → [gi:s]</code>, <code>car → [ka:]</code>, <code>boy → [bɔɪ]</code>
           </p>
         </div>
 
@@ -998,7 +1042,7 @@ function renderExam() {
         <div class="ipa-keyboard" style="max-width:100%;" aria-label="Mock Exam Exercise 3 On-Screen IPA Keyboard">
           <div class="kb-section">
             <div class="kb-section-title">
-              <span>Learned Vowels Only (4 Front + 5 Back + 3 Central)</span>
+              <span>Learned Vowels &amp; Diphthongs (4 Front + 5 Back + 3 Central + 8 Diphthongs)</span>
               <span>Click any key to insert into focused Ex 3 box</span>
             </div>
             <div class="kb-row">
@@ -1017,6 +1061,12 @@ function renderExam() {
               <span class="kb-row-label">Central Vowels</span>
               <div class="kb-keys">
                 ${CENTRAL_VOWEL_IDS.map(vw => `<button type="button" class="ipa-key vowel-key" data-exam3-key="${escapeHtml(vw)}">${escapeHtml(vw)}</button>`).join("")}
+              </div>
+            </div>
+            <div class="kb-row">
+              <span class="kb-row-label">Diphthongs</span>
+              <div class="kb-keys">
+                ${EXAM_DIPHTHONG_IDS.map(dp => `<button type="button" class="ipa-key vowel-key" data-exam3-key="${escapeHtml(dp)}">${escapeHtml(dp)}</button>`).join("")}
               </div>
             </div>
           </div>
@@ -2500,11 +2550,11 @@ function renderVowels() {
 
   const subNavHtml = `
     <div class="submode-bar" role="tablist" aria-label="Vowel Exercise Type">
-      <button class="submode-pill ${v.subMode === "build" ? "active" : ""}" data-vowel-sub="build">
-        1. Quality &amp; Quantity (Build)
-      </button>
       <button class="submode-pill ${v.subMode === "type" ? "active" : ""}" data-vowel-sub="type">
-        2. Quality &amp; Quantity (Type)
+        1. Quality &amp; Quantity (Type)
+      </button>
+      <button class="submode-pill ${v.subMode === "build" ? "active" : ""}" data-vowel-sub="build">
+        2. Quality &amp; Quantity (Build)
       </button>
       <button class="submode-pill ${v.subMode === "listen" ? "active" : ""}" data-vowel-sub="listen">
         3. Listen &amp; Pick
@@ -2575,7 +2625,101 @@ function renderVowels() {
 
   let bodyHtml = "";
 
-  if (v.subMode === "build") {
+  if (v.subMode === "type") {
+    const item = v.target;
+    const r = v.typeResult;
+    const hasAttempt = v.typeAttempts > 0;
+    const itemCls = hasAttempt ? (v.typeSolved ? "exam-item is-ok" : "exam-item is-bad") : "exam-item";
+    const inpCls = hasAttempt ? (v.typeSolved ? "exam-input is-ok" : "exam-input is-bad") : "exam-input";
+
+    bodyHtml = `
+      <form class="exam-sheet" id="vTypeForm" autocomplete="off">
+        <section class="exam-section">
+          <div class="exam-section-head">
+            <h2>
+              <span class="exam-num-badge">Exercise 2</span>
+              Determine the phonetic symbol for each of the sounds in the words below, and state its quality and quantity.
+            </h2>
+            <p class="exam-instruction">
+              e.g. <code>geese [i:]: close front unrounded (long)</code> &nbsp;— All 12 learned front, back &amp; central vowels.
+            </p>
+          </div>
+
+          <div class="vbuild-quick-keys" style="justify-content:flex-start;">
+            <span style="font-size:0.74rem;color:var(--text-dim);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Insert vowel:</span>
+            ${ALL_VOWEL_IDS.map(vw => `
+              <button type="button" class="ipa-key vowel-key" style="height:34px;min-width:42px;font-size:0.96rem;" data-vtype-insert="[${escapeHtml(vw)}]: " ${v.typeSolved ? "disabled" : ""}>[${escapeHtml(vw)}]</button>
+            `).join("")}
+          </div>
+
+          <div class="exam-item-list">
+            <div class="${itemCls}">
+              <div class="exam-item-row">
+                <div class="exam-prompt-token">
+                  <span class="idx-dot">${v.index + 1}.</span>
+                  <span>${examUnderlineVowelHtml(item.word, item.vowel)}</span>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    style="width:28px;height:28px;font-size:0.78rem;"
+                    id="vSpeakBtn"
+                    title="Hear pronunciation"
+                  >🔊</button>
+                </div>
+                <input
+                  id="vTypeInput"
+                  type="text"
+                  class="${inpCls}"
+                  value="${escapeHtml(v.typeInput)}"
+                  placeholder="[symbol]: quality (length)"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  ${v.typeSolved ? "readonly" : ""}
+                />
+              </div>
+
+              ${hasAttempt ? `
+                <div class="exam-correction ${v.typeSolved ? "ok" : "bad"}">
+                  <div>
+                    <strong>${v.typeSolved ? "✓ Correct:" : "✗ Answer:"}</strong>
+                    <span class="ipa-inline">${escapeHtml(formatAnyVowelAnswer(item))}</span>
+                    ${!r.noExtra ? `<span style="opacity:0.85;margin-left:6px;">(extra: "<code>${escapeHtml(r.leftover)}</code>")</span>` : ""}
+                  </div>
+                  <div class="exam-mini-pills">
+                    <span class="mini-pill ${r.symbolOk ? "ok" : "bad"}">Symbol ${r.symbolOk ? "✓" : "✗"}</span>
+                    <span class="mini-pill ${r.heightOk ? "ok" : "bad"}">Height ${r.heightOk ? "✓" : "✗"}</span>
+                    <span class="mini-pill ${r.backnessOk ? "ok" : "bad"}">Pos ${r.backnessOk ? "✓" : "✗"}</span>
+                    <span class="mini-pill ${r.roundingOk ? "ok" : "bad"}">Lips ${r.roundingOk ? "✓" : "✗"}</span>
+                    <span class="mini-pill ${r.quantityOk ? "ok" : "bad"}">Qty ${r.quantityOk ? "✓" : "✗"}</span>
+                  </div>
+                </div>
+              ` : ""}
+            </div>
+          </div>
+
+          <div class="exam-actions-bar">
+            <div style="font-size:0.84rem;color:var(--text-muted);">
+              ${v.typeSolved
+                ? "Press <strong>Enter</strong> or click <strong>Next Word</strong> to continue."
+                : hasAttempt
+                  ? "Edit your answer and press <strong>Enter</strong> to retry, or skip."
+                  : "Type <code>[symbol]: quality (length)</code>, then click <strong>Check Answer</strong>."}
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              ${!v.typeSolved && hasAttempt ? `
+                <button class="btn" type="button" id="vTypeSkipBtn">Skip →</button>
+              ` : ""}
+              <button class="btn btn-primary" type="submit" id="vTypeSubmitBtn">
+                ${v.typeSolved ? "Next Word →" : (hasAttempt ? "Retry ✓" : "Check Answer ✓")}
+              </button>
+            </div>
+          </div>
+        </section>
+      </form>
+    `;
+  } else if (v.subMode === "build") {
     const item = v.target;
     const spec = getAnyVowelSpec(item);
     const allPicked = VBUILD_ROWS.every(r => v[r.key] !== null);
@@ -2611,171 +2755,74 @@ function renderVowels() {
     };
 
     bodyHtml = `
-      <div class="prompt-card">
-        <div class="prompt-kicker">All 12 Vowels (Front · Back · Central) — Symbol, Quality &amp; Quantity</div>
-        <p class="exam-instruction">
-          Determine the phonetic symbol for the underlined vowel sound in the word below and state its <strong>quality</strong> and <strong>quantity</strong>.
-          e.g. <code>geese &gt; [i:]: close front unrounded (long)</code>
-        </p>
-        <div class="word-hero-row">
-          <div class="word-hero">${examUnderlineVowelHtml(item.word, item.vowel)}</div>
-          <button type="button" class="speak-btn" id="vSpeakBtn" title="Hear pronunciation (Space)">
-            🔊 Hear
-          </button>
-        </div>
-        ${v.checked ? `
-          <div class="contrast-row">
-            ${item.quad ? item.quad.map(q => `
-              <span class="contrast-chip ${vowelClass(q.vowel)}" style="${q.word === item.word ? "box-shadow:0 0 0 2px rgba(255,255,255,0.35);" : "opacity:0.8;"}">
-                ${escapeHtml(q.word)} ${escapeHtml(q.ipa)}
-              </span>
-            `).join("") : `
-              <span class="contrast-chip ${vowelClass(item.vowel)}">
-                ${escapeHtml(item.word)} ${escapeHtml(item.ipa)}
-              </span>
-            `}
+      <div class="exam-sheet">
+        <section class="exam-section">
+          <div class="exam-section-head">
+            <h2>
+              <span class="exam-num-badge">Exercise 2</span>
+              Determine the phonetic symbol for each of the sounds in the words below, and state its quality and quantity.
+            </h2>
+            <p class="exam-instruction">
+              e.g. <code>geese [i:]: close front unrounded (long)</code> &nbsp;— Build mode (click each row).
+            </p>
           </div>
-        ` : ""}
-      </div>
 
-      ${v.checked ? `
-        <div class="feedback-banner ${v.buildResult.ok ? "ok" : "bad"}" style="max-width:860px;width:100%;margin:0 auto;">
-          <div>
-            <strong>${v.buildResult.ok ? "Exact!" : "Answer:"}</strong>
-            <span class="ipa-inline">${escapeHtml(formatAnyVowelAnswer(item))}</span>
-            <div style="font-size:0.82rem;opacity:0.88;margin-top:3px;">${escapeHtml(item.tip)}</div>
-          </div>
-          <button class="btn btn-primary btn-sm" id="vNextBtn">Next →</button>
-        </div>
-      ` : ""}
-
-      <div class="vowel-builder">
-        ${VBUILD_ROWS.map((row, rIdx) => `
-          <div class="vbuild-row ${!v.checked && v.activeRow === rIdx ? "active-row" : ""}">
-            <div class="selector-header">
-              <span>${escapeHtml(row.label)}</span>
-              ${rowStatus(row)}
-            </div>
-            <div class="chip-row">
-              ${row.options.map(opt => `
-                <button
-                  type="button"
-                  class="${chipCls(row, opt)}"
-                  data-vbuild-row="${rIdx}"
-                  data-vbuild-key="${row.key}"
-                  data-vbuild-val="${escapeHtml(opt)}"
-                  ${v.checked ? "disabled" : ""}
-                >${escapeHtml(row.isIpa ? `[${opt}]` : opt)}</button>
-              `).join("")}
+          <div class="exam-item-list">
+            <div class="exam-item ${v.checked ? (v.buildResult.ok ? "is-ok" : "is-bad") : ""}">
+              <div class="exam-prompt-token">
+                <span class="idx-dot">${v.index + 1}.</span>
+                <span>${examUnderlineVowelHtml(item.word, item.vowel)}</span>
+                <button type="button" class="icon-btn" style="width:28px;height:28px;font-size:0.78rem;" id="vSpeakBtn" title="Hear pronunciation (Space)">🔊</button>
+              </div>
+              ${v.checked ? `
+                <div class="exam-correction ${v.buildResult.ok ? "ok" : "bad"}">
+                  <div>
+                    <strong>${v.buildResult.ok ? "✓ Correct:" : "✗ Answer:"}</strong>
+                    <span class="ipa-inline">${escapeHtml(formatAnyVowelAnswer(item))}</span>
+                    <div style="font-size:0.82rem;opacity:0.88;margin-top:3px;">${escapeHtml(item.tip)}</div>
+                  </div>
+                </div>
+              ` : ""}
             </div>
           </div>
-        `).join("")}
 
-        <div class="forge-actions">
-          <div style="color:var(--text-muted);font-size:0.84rem;">
-            ${v.checked
-              ? "Press <strong>Enter</strong> or click Next to continue."
-              : allPicked
-                ? "All 5 fields selected! Press <strong>Enter</strong> or Check Answer."
-                : "Use <strong>← / →</strong> to pick and <strong>Tab</strong> to move down rows."}
+          <div class="vowel-builder" style="max-width:100%;">
+            ${VBUILD_ROWS.map((row, rIdx) => `
+              <div class="vbuild-row ${!v.checked && v.activeRow === rIdx ? "active-row" : ""}">
+                <div class="selector-header">
+                  <span>${escapeHtml(row.label)}</span>
+                  ${rowStatus(row)}
+                </div>
+                <div class="chip-row">
+                  ${row.options.map(opt => `
+                    <button
+                      type="button"
+                      class="${chipCls(row, opt)}"
+                      data-vbuild-row="${rIdx}"
+                      data-vbuild-key="${row.key}"
+                      data-vbuild-val="${escapeHtml(opt)}"
+                      ${v.checked ? "disabled" : ""}
+                    >${escapeHtml(row.isIpa ? `[${opt}]` : opt)}</button>
+                  `).join("")}
+                </div>
+              </div>
+            `).join("")}
           </div>
-          <button class="btn btn-primary" id="vBuildSubmitBtn" ${!v.checked && !allPicked ? "disabled" : ""}>
-            ${v.checked ? "Next Word →" : "Check Answer"}
-          </button>
-        </div>
+
+          <div class="exam-actions-bar">
+            <div style="color:var(--text-muted);font-size:0.84rem;">
+              ${v.checked
+                ? "Press <strong>Enter</strong> or click Next to continue."
+                : allPicked
+                  ? "All 5 fields selected! Press <strong>Enter</strong> or Check Answer."
+                  : "Use <strong>← / →</strong> to pick and <strong>Tab</strong> to move down rows."}
+            </div>
+            <button class="btn btn-primary" id="vBuildSubmitBtn" ${!v.checked && !allPicked ? "disabled" : ""}>
+              ${v.checked ? "Next Word →" : "Check Answer ✓"}
+            </button>
+          </div>
+        </section>
       </div>
-    `;
-  } else if (v.subMode === "type") {
-    const item = v.target;
-    const spec = getAnyVowelSpec(item);
-    const r = v.typeResult;
-    const hasAttempt = v.typeAttempts > 0;
-    const inputCls = v.typeSolved
-      ? "typing-input is-ok"
-      : (hasAttempt ? "typing-input is-bad" : "typing-input");
-
-    bodyHtml = `
-      <div class="prompt-card">
-        <span class="no-hint-pill">All 12 Vowels • Free Recall</span>
-        <p class="exam-instruction">
-          Determine the phonetic symbol for the underlined vowel sound in the word below and state its <strong>quality</strong> and <strong>quantity</strong>.
-          e.g. <code>geese &gt; [i:]: close front unrounded (long)</code>
-        </p>
-        <div class="word-hero-row">
-          <div class="word-hero">${examUnderlineVowelHtml(item.word, item.vowel)}</div>
-          <button type="button" class="speak-btn" id="vSpeakBtn" title="Hear pronunciation">
-            🔊 Hear
-          </button>
-        </div>
-      </div>
-
-      <div class="vbuild-quick-keys">
-        <span style="font-size:0.78rem;color:var(--text-dim);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Quick insert:</span>
-        ${ALL_VOWEL_IDS.map(vw => `
-          <button type="button" class="ipa-key vowel-key" style="height:36px;font-size:1rem;" data-vtype-insert="[${escapeHtml(vw)}]: " ${v.typeSolved ? "disabled" : ""}>[${escapeHtml(vw)}]</button>
-        `).join("")}
-      </div>
-
-      <form class="typing-form" id="vTypeForm" autocomplete="off" style="max-width:820px;">
-        <input
-          id="vTypeInput"
-          class="${inputCls}"
-          type="text"
-          value="${escapeHtml(v.typeInput)}"
-          placeholder="e.g. [i:]: close front unrounded long"
-          autocomplete="off"
-          autocorrect="off"
-          autocapitalize="off"
-          spellcheck="false"
-          ${v.typeSolved ? "readonly" : ""}
-        />
-        <button class="btn btn-primary" type="submit" id="vTypeSubmitBtn">
-          ${v.typeSolved ? "Next →" : (v.typeAttempts > 0 ? "Retry" : "Check")}
-        </button>
-        ${!v.typeSolved && v.typeAttempts > 0 ? `
-          <button class="btn" type="button" id="vTypeSkipBtn">Skip →</button>
-        ` : ""}
-      </form>
-
-      ${hasAttempt ? `
-        <div class="feedback-banner ${v.typeSolved ? "ok" : "bad"}" style="max-width:820px;width:100%;margin:0 auto;">
-          <div>
-            <strong>${v.typeSolved ? (v.typeAttempts === 1 ? "Exact match!" : `Got it on attempt #${v.typeAttempts}!`) : `Not quite (attempt #${v.typeAttempts}) — Answer:`}</strong>
-            <span class="ipa-inline">${escapeHtml(formatAnyVowelAnswer(item))}</span>
-            ${!r.noExtra ? `<div style="font-size:0.82rem;margin-top:4px;opacity:0.9;">Check spelling / extra text: "<code>${escapeHtml(r.leftover)}</code>"</div>` : ""}
-          </div>
-          <div style="font-size:0.82rem;opacity:0.85;">
-            ${v.typeSolved ? "Press <strong>Enter</strong> for next" : "Retype and press <strong>Enter</strong>"}
-          </div>
-        </div>
-
-        <div class="typing-breakdown five-col">
-          <div class="breakdown-card ${r.symbolOk ? "ok" : "bad"}">
-            <span class="bd-label">Symbol ${r.symbolOk ? "✓" : "✗"}</span>
-            <span class="bd-val" style="font-family:var(--font-ipa);">${escapeHtml(spec.symbol)}</span>
-          </div>
-          <div class="breakdown-card ${r.heightOk ? "ok" : "bad"}">
-            <span class="bd-label">Height ${r.heightOk ? "✓" : "✗"}</span>
-            <span class="bd-val">${escapeHtml(spec.height)}</span>
-          </div>
-          <div class="breakdown-card ${r.backnessOk ? "ok" : "bad"}">
-            <span class="bd-label">Position ${r.backnessOk ? "✓" : "✗"}</span>
-            <span class="bd-val">${escapeHtml(spec.backness)}</span>
-          </div>
-          <div class="breakdown-card ${r.roundingOk ? "ok" : "bad"}">
-            <span class="bd-label">Lips ${r.roundingOk ? "✓" : "✗"}</span>
-            <span class="bd-val">${escapeHtml(spec.rounding)}</span>
-          </div>
-          <div class="breakdown-card ${r.quantityOk ? "ok" : "bad"}">
-            <span class="bd-label">Quantity ${r.quantityOk ? "✓" : "✗"}</span>
-            <span class="bd-val">${escapeHtml(spec.quantity)}</span>
-          </div>
-        </div>
-      ` : `
-        <div style="text-align:center;color:var(--text-dim);font-size:0.84rem;">
-          Type the phonetic symbol, quality (height · front/central/back · unrounded/rounded), and quantity (long / short), then press <strong>Enter</strong>.
-        </div>
-      `}
     `;
   } else if (v.subMode === "listen") {
     const lr = v.listenRound;
@@ -2925,10 +2972,6 @@ function renderVowels() {
     const submitBtn = document.getElementById("vBuildSubmitBtn");
     if (submitBtn) {
       submitBtn.addEventListener("click", submitVowelBuild);
-    }
-    const nextBtn = document.getElementById("vNextBtn");
-    if (nextBtn) {
-      nextBtn.addEventListener("click", advanceVowelDeckCard);
     }
   } else if (v.subMode === "type") {
     const inputEl = document.getElementById("vTypeInput");
@@ -3251,7 +3294,60 @@ const pickRandom = (list, n) => shuffle(list).slice(0, n);
 const pickPerGroup = (list, key, groups, n) =>
   shuffle(groups.flatMap(g => pickRandom(list.filter(x => x[key] === g), n)));
 
+// Diphthongs: divided into 3 levels by ending sound
+const DIPHTHONG_LEVELS = [
+  { id: "centring", label: "Level 1: Centring (→ /ə/)", sounds: ["ɪə", "eə", "ʊə"] },
+  { id: "closing-i", label: "Level 2: Closing (→ /ɪ/)", sounds: ["eɪ", "aɪ", "ɔɪ"] },
+  { id: "closing-u", label: "Level 3: Closing (→ /ʊ/)", sounds: ["əʊ", "aʊ"] }
+];
+
+// Each word is [before, letters that spell the diphthong, after]
+const DIPHTHONG_WORDS = Object.entries({
+  "ɪə": [["p","eer",""], ["h","ere",""], ["n","ear",""], ["b","eer",""]],
+  "eə": [["p","air",""], ["c","are",""], ["ch","air",""], ["b","ear",""]],
+  "ʊə": [["p","oor",""], ["t","our",""], ["c","ure",""]],
+  "eɪ": [["b","ay",""], ["d","ay",""], ["r","ai","n"], ["m","a","ke"]],
+  "aɪ": [["b","y",""], ["t","i","me"], ["h","igh",""], ["m","y",""]],
+  "ɔɪ": [["b","oy",""], ["t","oy",""], ["c","oi","n"], ["v","oi","ce"]],
+  "əʊ": [["kn","ow",""], ["g","o",""], ["h","o","me"], ["b","oa","t"]],
+  "aʊ": [["n","ow",""], ["h","ou","se"], ["t","ow","n"], ["l","ou","d"]]
+}).flatMap(([sound, words]) => words.map(([pre, mid, post]) => ({ word: pre + mid + post, pre, mid, post, sound })));
+
+const diphthongType = snd => snd.endsWith("ə") ? "centring" : "closing";
+
+function gradeDiphthong(rawInput, item) {
+  const text = String(rawInput).toLowerCase().replace(/centering/g, "centring");
+  const type = diphthongType(item.sound);
+  const words = text.match(/centring|closing/g) || [];
+  const symbol = text.replace(/centring|closing|[\s\/\[\]:,.\-]/g, "");
+  return {
+    ok: symbol === item.sound && words.length === 1 && words[0] === type,
+    expected: `/${item.sound}/ ${type}`
+  };
+}
+
 const DRILLS = {
+  diphthongs: {
+    title: "Diphthongs",
+    instruction: "Write the diphthong spelled by the underlined letters, then say if it is centring or closing. e.g. /ɔɪ/ closing",
+    placeholder: "/ ... / centring or closing",
+    keys: ["ɪ", "ʊ", "ə", "e", "a", "ɔ", "centring", "closing"],
+    levels: DIPHTHONG_LEVELS,
+    // 2 words per diphthong in the active level
+    deck: (levelIdx = 0) => {
+      const lv = DIPHTHONG_LEVELS[levelIdx] || DIPHTHONG_LEVELS[0];
+      return pickPerGroup(DIPHTHONG_WORDS, "sound", lv.sounds, 2);
+    },
+    prompt: item => `${item.pre}<u>${item.mid}</u>${item.post}`,
+    label: item => item.word,
+    grade: gradeDiphthong,
+    speak: item => item.word,
+    rule: item => item.sound.endsWith("ə")
+      ? "Centring diphthongs end in /ə/: /ɪə/ peer, /eə/ pair, /ʊə/ poor."
+      : item.sound.endsWith("ɪ")
+        ? "Closing diphthongs ending in /ɪ/: /eɪ/ bay, /aɪ/ by, /ɔɪ/ boy."
+        : "Closing diphthongs ending in /ʊ/: /əʊ/ know, /aʊ/ now."
+  },
   endings: {
     title: "Exercise 4: Verb Endings",
     instruction: "Write the sound of the underlined ending: /s/, /z/, /ɪz/, /t/, /d/ or /ɪd/.",
@@ -3308,9 +3404,12 @@ const DRILLS = {
   }
 };
 
-function initDrill(id, items = null) {
+function initDrill(id, items = null, levelIdx = null) {
+  const prevLevel = state.drills[id] ? state.drills[id].level : 0;
+  const level = levelIdx !== null ? levelIdx : prevLevel;
   state.drills[id] = {
-    queue: items ? shuffle(items) : DRILLS[id].deck(),
+    level,
+    queue: items ? shuffle(items) : DRILLS[id].deck(level),
     index: 0, input: "", result: null, attempts: 0,
     correct: 0, streak: 0, missed: []
   };
@@ -3352,16 +3451,39 @@ function renderDrill() {
   const id = state.mode;
   const cfg = DRILLS[id];
   const d = state.drills[id];
-  const restart = items => {
-    initDrill(id, items);
+  const restart = (items = null, levelIdx = d.level) => {
+    initDrill(id, items, levelIdx);
     sound.playTick();
     render();
   };
 
+  const levelBarHtml = cfg.levels ? `
+    <div class="submode-bar" role="tablist" aria-label="${escapeHtml(cfg.title)} Levels">
+      ${cfg.levels.map((lv, idx) => `
+        <button type="button" class="submode-pill ${d.level === idx ? "active" : ""}" data-drill-level="${idx}">
+          ${escapeHtml(lv.label)}
+        </button>
+      `).join("")}
+    </div>
+  ` : "";
+
+  const bindLevelTabs = () => {
+    stageEl.querySelectorAll("[data-drill-level]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.drillLevel);
+        if (idx !== d.level) restart(null, idx);
+      });
+    });
+  };
+
   if (d.index >= d.queue.length) {
+    const hasNextLevel = cfg.levels && d.level < cfg.levels.length - 1;
+    const activeTitle = cfg.levels ? `${cfg.title} — ${cfg.levels[d.level].label}` : cfg.title;
+
     stageEl.innerHTML = `
+      ${levelBarHtml}
       <div class="summary-panel">
-        <div class="prompt-kicker">${cfg.title}: Round Complete</div>
+        <div class="prompt-kicker">${escapeHtml(activeTitle)}: Round Complete</div>
         <div class="summary-score">${Math.round((d.correct / d.queue.length) * 100)}%</div>
         <div class="stat-chip"><span class="label">1st-Try Correct</span><span class="value">${d.correct} / ${d.queue.length}</span></div>
         ${d.missed.length ? `
@@ -3372,11 +3494,17 @@ function renderDrill() {
           </div>
           <button class="btn btn-primary" id="drillMissedBtn">Drill Missed Only (${d.missed.length})</button>
         ` : `<p style="color:var(--ok);font-weight:700;">Perfect round!</p>`}
-        <button class="btn" id="drillNewBtn">New Round</button>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+          ${hasNextLevel ? `<button class="btn btn-primary" id="drillNextLevelBtn">Next Level →</button>` : ""}
+          <button class="btn" id="drillNewBtn">New Round</button>
+        </div>
       </div>
     `;
+    bindLevelTabs();
     const missedBtn = document.getElementById("drillMissedBtn");
     if (missedBtn) missedBtn.addEventListener("click", () => restart(d.missed));
+    const nextLvBtn = document.getElementById("drillNextLevelBtn");
+    if (nextLvBtn) nextLvBtn.addEventListener("click", () => restart(null, d.level + 1));
     document.getElementById("drillNewBtn").addEventListener("click", () => restart());
     return;
   }
@@ -3385,6 +3513,7 @@ function renderDrill() {
   const r = d.result;
   const solved = Boolean(r && r.ok);
   const inputCls = r ? (r.ok ? "typing-input is-ok" : "typing-input is-bad") : "typing-input";
+  const kickerTitle = cfg.levels ? `${cfg.title} • ${cfg.levels[d.level].label}` : cfg.title;
 
   stageEl.innerHTML = `
     <div class="hud-bar">
@@ -3398,8 +3527,10 @@ function renderDrill() {
       </div>
     </div>
 
+    ${levelBarHtml}
+
     <div class="prompt-card">
-      <div class="prompt-kicker">${cfg.title}</div>
+      <div class="prompt-kicker">${escapeHtml(kickerTitle)}</div>
       <p class="exam-instruction">${escapeHtml(cfg.instruction)}</p>
       <div class="word-hero-row">
         <div class="word-hero" ${cfg.longPrompt ? 'style="font-size:1.8rem;"' : ""}>${cfg.prompt(item)}</div>
@@ -3432,6 +3563,8 @@ function renderDrill() {
     ` : ""}
   `;
 
+  bindLevelTabs();
+
   const inputEl = document.getElementById("drillInput");
   inputEl.addEventListener("input", e => { d.input = e.target.value; });
   if (solved) document.getElementById("drillSubmitBtn").focus();
@@ -3442,7 +3575,9 @@ function renderDrill() {
     btn.addEventListener("click", () => {
       const start = cfg.replace ? 0 : inputEl.selectionStart;
       const end = cfg.replace ? inputEl.value.length : inputEl.selectionEnd;
-      inputEl.setRangeText(btn.dataset.drillKey, start, end, "end");
+      const key = btn.dataset.drillKey;
+      const gap = key.length > 1 && /[^\s]$/.test(inputEl.value.slice(0, start)) && !cfg.replace ? " " : "";
+      inputEl.setRangeText(gap + key, start, end, "end");
       d.input = inputEl.value;
       inputEl.focus();
       sound.playTick();
@@ -3468,7 +3603,6 @@ function render() {
   else if (state.mode === "exam") renderExam();
   else if (state.mode === "transcribe") renderTranscribe();
   else if (state.mode === "vowels") renderVowels();
-
 }
 
 modeTabs.forEach(tab => {
