@@ -1,8 +1,5 @@
 (() => {
 const {
-  PLACES,
-  MANNERS,
-  VOICINGS,
   PHONEMES,
   PHONEME_BY_ID,
   TRANSCRIPTION_WORDS,
@@ -18,7 +15,6 @@ const {
   CENTRAL_VOWEL_WORDS,
   EXAM_VOWEL_TRANSCRIPTION_WORDS,
   formatDescription,
-  getSmartDistractors,
   shuffle
 } = window.PhonemeData;
 const sound = window.PhonemeAudio;
@@ -31,16 +27,12 @@ function loadProgress() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return {
-        stats: parsed.stats || {},
-        blitzBest: parsed.blitzBest || 0,
-        matrixBestSec: parsed.matrixBestSec || null
-      };
+      return { stats: parsed.stats || {} };
     }
   } catch {
     // ignore corrupted storage
   }
-  return { stats: {}, blitzBest: 0, matrixBestSec: null };
+  return { stats: {} };
 }
 
 const progress = loadProgress();
@@ -78,39 +70,11 @@ function isMastered(id) {
   return s.streak >= 2 || (s.attempts >= 3 && s.correct / s.attempts >= 0.8);
 }
 
-function masteryRatio(id) {
-  const s = getStat(id);
-  if (s.attempts === 0) return 0;
-  return Math.min(1, s.correct / Math.max(s.attempts, 2));
-}
-
-function pickNextPhoneme(lastId = null) {
-  const pool = PHONEMES.filter(p => p.id !== lastId);
-  if (!state.smartDrill) {
-    return pool[Math.floor(Math.random() * pool.length)];
-  }
-  // Weighted selection favoring unmastered or frequently missed phonemes
-  const weights = pool.map(p => {
-    const s = getStat(p.id);
-    if (s.attempts === 0) return 4.5;
-    const acc = s.correct / s.attempts;
-    const masteredPenalty = isMastered(p.id) ? 0.35 : 1;
-    return (1 + (1 - acc) * 5) * masteredPenalty;
-  });
-  const total = weights.reduce((a, b) => a + b, 0);
-  let r = Math.random() * total;
-  for (let i = 0; i < pool.length; i++) {
-    r -= weights[i];
-    if (r <= 0) return pool[i];
-  }
-  return pool[pool.length - 1];
-}
-
 // ---------- App State ----------
 const state = {
+  drills: {},
   mode: "exam",
   hints: localStorage.getItem("phoneme_hints") !== "false",
-  smartDrill: localStorage.getItem("phoneme_smart") !== "false",
 
   exam: {
     paperNum: 1,
@@ -126,25 +90,6 @@ const state = {
     lastEx2Focus: 0,
     lastEx3Focus: 0,
     lastEx4Focus: 0
-  },
-
-  typing: {
-    deckMode: "deck", // deck (all 25) | endless
-    queue: [],
-    totalInDeck: 25,
-    index: 0,
-    target: null,
-    inputValue: "",
-    attempts: 0,
-    solved: false,
-    revealed: false,
-    result: null,
-    score: 0,
-    streak: 0,
-    correctCount: 0,
-    answeredCount: 0,
-    missedIds: [],
-    finished: false
   },
 
   transcribe: {
@@ -193,95 +138,8 @@ const state = {
     missedIndices: [],
     finished: false,
     focusIdx: 0,
-    listenRound: null, // { quad, options, answerIdx, chosenIdx }
+    listenRound: null, // { options, compareList, lang, answerIdx, chosenIdx }
     oddRound: null     // { options, oddIdx, majorityVowel, chosenIdx }
-  },
-
-  backVowels: {
-    subMode: "sort", // sort | build | type | listen | odd
-    slowSpeech: false,
-    queue: [],
-    totalInDeck: 0,
-    index: 0,
-    target: null,
-    chosen: null,
-    // Build mode fields
-    selSymbol: null,
-    selQuantity: null,
-    selHeight: null,
-    selBackness: null,
-    selRounding: null,
-    activeRow: 0,
-    checked: false,
-    buildResult: null,
-    // Type mode fields
-    typeInput: "",
-    typeAttempts: 0,
-    typeSolved: false,
-    typeResult: null,
-    // Shared stats
-    score: 0,
-    streak: 0,
-    correctCount: 0,
-    answeredCount: 0,
-    missedIndices: [],
-    finished: false,
-    focusIdx: 0,
-    listenRound: null, // { pair, options, answerIdx, chosenIdx }
-    oddRound: null     // { options, oddIdx, majorityVowel, chosenIdx }
-  },
-
-  forge: {
-    target: null,
-    selectedPlace: null,
-    selectedManner: null,
-    selectedVoicing: null,
-    checked: false,
-    wasCorrect: false,
-    score: 0,
-    streak: 0,
-    round: 1
-  },
-
-  sniper: {
-    target: null,
-    options: [],
-    answeredId: null,
-    score: 0,
-    streak: 0,
-    round: 1
-  },
-
-  matrix: {
-    queue: [],
-    placed: {}, // id -> true
-    mistakes: 0,
-    openGrid: false,
-    peekLevel: 0,
-    startedAt: null,
-    elapsedSec: 0,
-    timerHandle: null,
-    finished: false,
-    flashSlot: null // { key, type }
-  },
-
-  blitz: {
-    phase: "ready", // ready | playing | over
-    timeLeft: 60,
-    timerHandle: null,
-    advanceHandle: null,
-    score: 0,
-    streak: 0,
-    bestStreak: 0,
-    answered: 0,
-    correct: 0,
-    question: null,
-    chosenIndex: null
-  },
-
-  study: {
-    selectedId: "b",
-    sortMode: "default" // default | weakest
   }
 };
 
@@ -290,8 +148,6 @@ const stageEl = document.getElementById("gameStage");
 const masteryTextEl = document.getElementById("globalMasteryText");
 const hintsToggleBtn = document.getElementById("hintsToggleBtn");
 const hintsStateLabel = document.getElementById("hintsStateLabel");
-const weakestToggleBtn = document.getElementById("weakestToggleBtn");
-const weakestStateLabel = document.getElementById("weakestStateLabel");
 const muteBtn = document.getElementById("muteBtn");
 const kbdHintEl = document.getElementById("kbdHint");
 const modeTabs = Array.from(document.querySelectorAll(".mode-tab"));
@@ -305,21 +161,6 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function renderHighlightedExample(p) {
-  const idx = p.example.toLowerCase().indexOf(p.highlight.toLowerCase());
-  if (idx === -1) return escapeHtml(p.example);
-  const before = escapeHtml(p.example.slice(0, idx));
-  const match = escapeHtml(p.example.slice(idx, idx + p.highlight.length));
-  const after = escapeHtml(p.example.slice(idx + p.highlight.length));
-  return `${before}<strong>${match}</strong>${after}`;
-}
-
-function formatTime(sec) {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
 function updateGlobalMasteryUI() {
   const count = PHONEMES.filter(p => isMastered(p.id)).length;
   masteryTextEl.textContent = `${count} / ${PHONEMES.length} Mastered`;
@@ -329,29 +170,10 @@ function syncTopbarControls() {
   hintsStateLabel.textContent = state.hints ? "ON" : "OFF";
   hintsToggleBtn.classList.toggle("off", !state.hints);
 
-  weakestStateLabel.textContent = state.smartDrill ? "ON" : "OFF";
-  weakestToggleBtn.classList.toggle("off", !state.smartDrill);
-
   muteBtn.textContent = sound.muted ? "🔇" : "🔊";
 }
 
-function clearTimers() {
-  if (state.matrix.timerHandle) {
-    clearInterval(state.matrix.timerHandle);
-    state.matrix.timerHandle = null;
-  }
-  if (state.blitz.timerHandle) {
-    clearInterval(state.blitz.timerHandle);
-    state.blitz.timerHandle = null;
-  }
-  if (state.blitz.advanceHandle) {
-    clearTimeout(state.blitz.advanceHandle);
-    state.blitz.advanceHandle = null;
-  }
-}
-
 function switchMode(newMode) {
-  clearTimers();
   state.mode = newMode;
 
   modeTabs.forEach(btn => {
@@ -365,11 +187,6 @@ function switchMode(newMode) {
       initExamPaper(true);
     }
     kbdHintEl.textContent = "Mock Exam: Tab between answers • Click Submit Exam to grade all 7 exercises";
-  } else if (newMode === "typing") {
-    if (!state.typing.target && !state.typing.finished) {
-      initTypingSession();
-    }
-    kbdHintEl.textContent = "Pure Recall: Type all 3 features • Enter submit / next";
   } else if (newMode === "transcribe") {
     if (!state.transcribe.target && !state.transcribe.finished) {
       initTranscribeSession();
@@ -384,36 +201,9 @@ function switchMode(newMode) {
       nextVowelOddRound();
     }
     updateVowelKbdHint();
-  } else if (newMode === "backVowels") {
-    const bv = state.backVowels;
-    if (!bv.target && !bv.finished && (bv.subMode === "sort" || bv.subMode === "build" || bv.subMode === "type")) {
-      initBackVowelDeckSession();
-    } else if (bv.subMode === "listen" && !bv.listenRound) {
-      nextBackVowelListenRound();
-    } else if (bv.subMode === "odd" && !bv.oddRound) {
-      nextBackVowelOddRound();
-    }
-    updateBackVowelKbdHint();
-  } else if (newMode === "forge") {
-    if (!state.forge.target) nextForgeRound(true);
-    kbdHintEl.textContent = "Shortcuts: Enter check / next phoneme";
-  } else if (newMode === "sniper") {
-    if (!state.sniper.target) nextSniperRound(true);
-    kbdHintEl.textContent = "Shortcuts: 1–4 choose symbol • Enter next";
-  } else if (newMode === "matrix") {
-    if (state.matrix.queue.length === 0 && !state.matrix.finished) {
-      initMatrixGame();
-    } else if (!state.matrix.finished && state.matrix.startedAt) {
-      startMatrixTicker();
-    }
-    kbdHintEl.textContent = "Click the exact (Place × Manner × Voicing) cell on the chart";
-  } else if (newMode === "blitz") {
-    if (state.blitz.phase === "playing") {
-      state.blitz.phase = "ready";
-    }
-    kbdHintEl.textContent = "Shortcuts: 1–4 rapid-fire answer";
-  } else if (newMode === "study") {
-    kbdHintEl.textContent = "Click any phoneme in the chart to inspect its articulation";
+  } else if (DRILLS[newMode]) {
+    if (!state.drills[newMode]) initDrill(newMode);
+    kbdHintEl.textContent = "Enter check / next";
   }
 
   render();
@@ -427,6 +217,7 @@ function normalizeExamTranscriptionIpa(raw) {
   return String(raw || "")
     .toLowerCase()
     .replace(/[\s/[\]().,ˈˌ͜͡-]+/g, "")
+    .replace(/3[ː:]/g, "ɜː")
     .replace(/:/g, "ː")
     .replace(/ɡ/g, "g")
     .replace(/ɹ/g, "r")
@@ -475,7 +266,19 @@ const EXAM_VERB_ENDING_WORDS = {
     { word: "passes", ending: "es", sound: "iz" }, { word: "kisses", ending: "es", sound: "iz" },
     { word: "fixes", ending: "es", sound: "iz" }, { word: "relaxes", ending: "es", sound: "iz" },
     { word: "reaches", ending: "es", sound: "iz" }, { word: "discusses", ending: "es", sound: "iz" },
-    { word: "brushes", ending: "es", sound: "iz" }
+    { word: "brushes", ending: "es", sound: "iz" },
+    { word: "jumps", ending: "s", sound: "s" }, { word: "drops", ending: "s", sound: "s" },
+    { word: "cooks", ending: "s", sound: "s" }, { word: "picks", ending: "s", sound: "s" },
+    { word: "bakes", ending: "s", sound: "s" }, { word: "checks", ending: "s", sound: "s" },
+    { word: "claps", ending: "s", sound: "s" }, { word: "coughs", ending: "s", sound: "s" },
+    { word: "loves", ending: "s", sound: "z" }, { word: "smiles", ending: "s", sound: "z" },
+    { word: "stays", ending: "s", sound: "z" }, { word: "shows", ending: "s", sound: "z" },
+    { word: "plans", ending: "s", sound: "z" }, { word: "dreams", ending: "s", sound: "z" },
+    { word: "climbs", ending: "s", sound: "z" }, { word: "breathes", ending: "s", sound: "z" },
+    { word: "dances", ending: "es", sound: "iz" }, { word: "notices", ending: "es", sound: "iz" },
+    { word: "boxes", ending: "es", sound: "iz" }, { word: "sneezes", ending: "es", sound: "iz" },
+    { word: "buzzes", ending: "es", sound: "iz" }, { word: "causes", ending: "es", sound: "iz" },
+    { word: "matches", ending: "es", sound: "iz" }, { word: "freezes", ending: "es", sound: "iz" }
   ],
   ed: [
     { word: "practiced", ending: "ed", sound: "t" }, { word: "asked", ending: "ed", sound: "t" },
@@ -504,7 +307,19 @@ const EXAM_VERB_ENDING_WORDS = {
     { word: "invited", ending: "ed", sound: "id" }, { word: "attended", ending: "ed", sound: "id" },
     { word: "collected", ending: "ed", sound: "id" }, { word: "protected", ending: "ed", sound: "id" },
     { word: "suggested", ending: "ed", sound: "id" }, { word: "planted", ending: "ed", sound: "id" },
-    { word: "expected", ending: "ed", sound: "id" }, { word: "repeated", ending: "ed", sound: "id" }
+    { word: "expected", ending: "ed", sound: "id" }, { word: "repeated", ending: "ed", sound: "id" },
+    { word: "clapped", ending: "ed", sound: "t" }, { word: "dropped", ending: "ed", sound: "t" },
+    { word: "picked", ending: "ed", sound: "t" }, { word: "baked", ending: "ed", sound: "t" },
+    { word: "checked", ending: "ed", sound: "t" }, { word: "coughed", ending: "ed", sound: "t" },
+    { word: "fixed", ending: "ed", sound: "t" }, { word: "pushed", ending: "ed", sound: "t" },
+    { word: "smiled", ending: "ed", sound: "d" }, { word: "cried", ending: "ed", sound: "d" },
+    { word: "tried", ending: "ed", sound: "d" }, { word: "climbed", ending: "ed", sound: "d" },
+    { word: "planned", ending: "ed", sound: "d" }, { word: "grabbed", ending: "ed", sound: "d" },
+    { word: "rubbed", ending: "ed", sound: "d" }, { word: "breathed", ending: "ed", sound: "d" },
+    { word: "hated", ending: "ed", sound: "id" }, { word: "wasted", ending: "ed", sound: "id" },
+    { word: "avoided", ending: "ed", sound: "id" }, { word: "arrested", ending: "ed", sound: "id" },
+    { word: "admitted", ending: "ed", sound: "id" }, { word: "competed", ending: "ed", sound: "id" },
+    { word: "printed", ending: "ed", sound: "id" }, { word: "rented", ending: "ed", sound: "id" }
   ]
 };
 const EXAM_VERB_SOUNDS = { s: ["s", "z", "iz"], ed: ["t", "d", "id"] };
@@ -561,10 +376,32 @@ const EXAM_SYLLABLE_WORDS = [
     { word: "discuss", parts: ["dis/cuss"] }, { word: "protect", parts: ["pro/tect"] },
     { word: "fantastic", parts: ["fan/tas/tic"] }, { word: "important", parts: ["im/por/tant"] },
     { word: "remember", parts: ["re/mem/ber"] }, { word: "september", parts: ["sep/tem/ber"] },
-    { word: "importance", parts: ["im/por/tance"] }, { word: "consistent", parts: ["con/sist/ent"] },
+    { word: "importance", parts: ["im/por/tance"] }, { word: "consistent", parts: ["con/sist/ent", "con/sis/tent"] },
     { word: "attention", parts: ["at/ten/tion"] }, { word: "collection", parts: ["col/lec/tion"] },
     { word: "invention", parts: ["in/ven/tion"] }, { word: "prevention", parts: ["pre/ven/tion"] },
-    { word: "destruction", parts: ["de/struc/tion"] }
+    { word: "destruction", parts: ["de/struc/tion", "des/truc/tion"] },
+    { word: "apple", parts: ["ap/ple"] }, { word: "table", parts: ["ta/ble"] },
+    { word: "paper", parts: ["pa/per"] }, { word: "water", parts: ["wa/ter"] },
+    { word: "garden", parts: ["gar/den"] }, { word: "music", parts: ["mu/sic"] },
+    { word: "planet", parts: ["plan/et"] }, { word: "river", parts: ["riv/er"] },
+    { word: "ticket", parts: ["tick/et"] }, { word: "basket", parts: ["bas/ket"] },
+    { word: "number", parts: ["num/ber"] }, { word: "summer", parts: ["sum/mer"] },
+    { word: "dinner", parts: ["din/ner"] }, { word: "butter", parts: ["but/ter"] },
+    { word: "letter", parts: ["let/ter"] }, { word: "cotton", parts: ["cot/ton"] },
+    { word: "button", parts: ["but/ton"] }, { word: "carpet", parts: ["car/pet"] },
+    { word: "sunrise", parts: ["sun/rise"] }, { word: "airplane", parts: ["air/plane"] },
+    { word: "rainbow", parts: ["rain/bow"] }, { word: "airport", parts: ["air/port"] },
+    { word: "sunlight", parts: ["sun/light"] }, { word: "homework", parts: ["home/work"] },
+    { word: "backpack", parts: ["back/pack"] }, { word: "animal", parts: ["an/i/mal"] },
+    { word: "banana", parts: ["ba/na/na"] }, { word: "tomato", parts: ["to/ma/to"] },
+    { word: "potato", parts: ["po/ta/to"] }, { word: "calendar", parts: ["cal/en/dar"] },
+    { word: "elephant", parts: ["el/e/phant"] }, { word: "bicycle", parts: ["bi/cy/cle"] },
+    { word: "umbrella", parts: ["um/brel/la"] }, { word: "chocolate", parts: ["choc/o/late", "choco/late"] },
+    { word: "festival", parts: ["fes/ti/val"] }, { word: "hospital", parts: ["hos/pi/tal"] },
+    { word: "discover", parts: ["dis/cov/er"] }, { word: "consider", parts: ["con/sid/er"] },
+    { word: "computer", parts: ["com/pu/ter"] }, { word: "tomorrow", parts: ["to/mor/row"] },
+    { word: "understand", parts: ["un/der/stand"] }, { word: "information", parts: ["in/for/ma/tion"] },
+    { word: "imagination", parts: ["i/mag/i/na/tion"] }
 ];
 const EXAM_SYLLABLE_FIRST_SET = ["bestowed", "promotional", "commute", "carpooling"];
 
@@ -612,13 +449,33 @@ const EXAM_STRESS_WORDS = [
     { word: "tomorrow", marked: ["toˈmorrow"] }, { word: "important", marked: ["imˈportant"] },
     { word: "remember", marked: ["reˈmember"] }, { word: "together", marked: ["toˈgether"] },
     { word: "fantastic", marked: ["fanˈtastic"] }, { word: "potato", marked: ["poˈtato"] },
-    { word: "information", marked: ["inforˈmation"] }, { word: "television", marked: ["teleˈvision", "ˈtelevision"] },
+    { word: "information", marked: ["inforˈmation"] }, { word: "television", marked: ["ˈtelevision", "teleˈvision"] },
     { word: "communication", marked: ["communiˈcation"] }, { word: "population", marked: ["popuˈlation"] },
     { word: "conversation", marked: ["converˈsation"] }, { word: "biology", marked: ["biˈology"] },
     { word: "geography", marked: ["geˈography"] }, { word: "democratic", marked: ["demoˈcratic"] },
     { word: "scientific", marked: ["scienˈtific"] }, { word: "photographic", marked: ["photoˈgraphic"] },
     { word: "Japanese", marked: ["Japaˈnese"] }, { word: "engineer", marked: ["engiˈneer"] },
-    { word: "referendum", marked: ["referenˈdum"] }
+    { word: "referendum", marked: ["refeˈrendum"] },
+    { word: "answer", marked: ["ˈanswer"] }, { word: "apple", marked: ["ˈapple"] },
+    { word: "garden", marked: ["ˈgarden"] }, { word: "market", marked: ["ˈmarket"] },
+    { word: "music", marked: ["ˈmusic"] }, { word: "ticket", marked: ["ˈticket"] },
+    { word: "planet", marked: ["ˈplanet"] }, { word: "pocket", marked: ["ˈpocket"] },
+    { word: "coffee", marked: ["ˈcoffee"] }, { word: "table", marked: ["ˈtable"] },
+    { word: "become", verb: true, marked: ["beˈcome"] }, { word: "belong", verb: true, marked: ["beˈlong"] },
+    { word: "prepare", verb: true, marked: ["preˈpare"] }, { word: "receive", verb: true, marked: ["reˈceive"] },
+    { word: "believe", verb: true, marked: ["beˈlieve"] }, { word: "prefer", verb: true, marked: ["preˈfer"] },
+    { word: "permit", verb: true, marked: ["perˈmit"] }, { word: "allow", verb: true, marked: ["aˈllow", "alˈlow"] },
+    { word: "provide", verb: true, marked: ["proˈvide"] }, { word: "discover", verb: true, marked: ["disˈcover"] },
+    { word: "consider", verb: true, marked: ["conˈsider"] }, { word: "umbrella", marked: ["umˈbrella"] },
+    { word: "museum", marked: ["muˈseum"] }, { word: "hotel", marked: ["hoˈtel"] },
+    { word: "police", marked: ["poˈlice"] }, { word: "machine", marked: ["maˈchine"] },
+    { word: "guitar", marked: ["guiˈtar"] }, { word: "unique", marked: ["uˈnique"] },
+    { word: "antique", marked: ["anˈtique"] }, { word: "Chinese", marked: ["Chiˈnese"] },
+    { word: "employee", marked: ["employˈee"] }, { word: "refugee", marked: ["refuˈgee"] },
+    { word: "pioneer", marked: ["pioˈneer"] }, { word: "electric", marked: ["eˈlectric"] },
+    { word: "romantic", marked: ["roˈmantic"] }, { word: "athletic", marked: ["athˈletic"] },
+    { word: "ability", marked: ["aˈbility"] }, { word: "activity", marked: ["acˈtivity"] },
+    { word: "community", marked: ["comˈmunity"] }
 ];
 const EXAM_STRESS_FIRST_SET = ["comment", "loveable", "ethnography", "camera"];
 
@@ -638,7 +495,8 @@ const EXAM_INTONATION_TYPES = {
   exclamation: { dir: "falling", label: "it is an exclamation", match: /exclam/ },
   yesno: { dir: "rising", label: "it is a yes-no question", match: /yes\s*(?:[-/–]|or)?\s*no\b/ },
   wh: { dir: "falling", label: "it is a wh-question", match: /\bwh\b|\bwh[\s-]*(?:question|word)|information question/ },
-  statement: { dir: "falling", label: "it is a statement", match: /statement|declarative/ }
+  statement: { dir: "falling", label: "it is a statement", match: /statement|declarative/ },
+  tag: { dir: "rising", label: "it is a question tag that shows uncertainty and requires an answer (a real question)", match: /\btags?\b|real question|uncertain|unsure|not (?:sure|certain)/ }
 };
 const EXAM_INTONATION_SENTENCES = [
   { text: "Leave this area right now.", type: "command" },
@@ -647,27 +505,73 @@ const EXAM_INTONATION_SENTENCES = [
   { text: "Who did she study with?", type: "wh" },
   { text: "Close the window, please.", type: "command" },
   { text: "Turn off your phone.", type: "command" },
+  { text: "Open your books to page ten.", type: "command" },
+  { text: "Stop talking during the exam.", type: "command" },
+  { text: "Put your bag under the desk.", type: "command" },
+  { text: "Listen carefully to the instructions.", type: "command" },
+  { text: "Write your name at the top.", type: "command" },
+  { text: "Come back before five o'clock.", type: "command" },
+  { text: "Sit down and stay quiet.", type: "command" },
   { text: "How beautiful this garden is!", type: "exclamation" },
   { text: "What a great idea!", type: "exclamation" },
+  { text: "How fast time flies!", type: "exclamation" },
+  { text: "What a terrible mistake!", type: "exclamation" },
+  { text: "How cold the water is!", type: "exclamation" },
+  { text: "What an amazing view!", type: "exclamation" },
+  { text: "What a noisy street!", type: "exclamation" },
+  { text: "How kindly she spoke to us!", type: "exclamation" },
+  { text: "What a difficult test that was!", type: "exclamation" },
   { text: "Do you usually carpool to work?", type: "yesno" },
   { text: "Can you help me with this exercise?", type: "yesno" },
+  { text: "Are you ready for the test?", type: "yesno" },
+  { text: "Did they finish the project?", type: "yesno" },
+  { text: "Is there a bank near here?", type: "yesno" },
+  { text: "Will she join us tonight?", type: "yesno" },
+  { text: "Have you visited London before?", type: "yesno" },
+  { text: "Does he speak Arabic fluently?", type: "yesno" },
+  { text: "Should we take the bus home?", type: "yesno" },
   { text: "Where do you live?", type: "wh" },
   { text: "Why are they leaving so early?", type: "wh" },
+  { text: "When does the train arrive?", type: "wh" },
+  { text: "What did you buy yesterday?", type: "wh" },
+  { text: "How many students attended class?", type: "wh" },
+  { text: "Which book did you choose?", type: "wh" },
+  { text: "How long have you waited here?", type: "wh" },
+  { text: "What time does the lesson start?", type: "wh" },
+  { text: "Where did I leave my keys?", type: "wh" },
   { text: "She works in a public library.", type: "statement" },
-  { text: "We recycle paper every week.", type: "statement" }
+  { text: "We recycle paper every week.", type: "statement" },
+  { text: "The exam starts at nine o'clock.", type: "statement" },
+  { text: "They moved to a new apartment.", type: "statement" },
+  { text: "My brother studies medicine at university.", type: "statement" },
+  { text: "I forgot my notebook on the desk.", type: "statement" },
+  { text: "It rained heavily throughout the morning.", type: "statement" },
+  { text: "The teacher explained the lesson clearly.", type: "statement" },
+  { text: "She drinks coffee every morning.", type: "statement" },
+  { text: "We arrived home just before sunset.", type: "statement" },
+  { text: "We've met already, haven't we?", type: "tag" },
+  { text: "You like fish, don't you?", type: "tag" },
+  { text: "You're a new student, aren't you?", type: "tag" },
+  { text: "The view is beautiful, isn't it?", type: "tag" }
 ];
 
 // Each sentence: half the mark for the intonation, half for the justification
 function gradeIntonation(rawInput, item) {
   const norm = String(rawInput || "").toLowerCase();
-  const rising = /\bris(?:e|es|ing)\b|\brais(?:e|es|ing)\b|↗/.test(norm);
-  const falling = /\bfall(?:s|ing)?\b|↘/.test(norm);
+  const rising = /\bris(?:e|es|ing)\b|\brais(?:e|es|ing)\b|[↗➚]/.test(norm);
+  const falling = /\bfall(?:s|ing)?\b|[↘➘]/.test(norm);
   const type = EXAM_INTONATION_TYPES[item.type];
   const dirOk = rising !== falling && (type.dir === "rising" ? rising : falling);
-  const named = Object.keys(EXAM_INTONATION_TYPES).filter(k => EXAM_INTONATION_TYPES[k].match.test(norm));
+  let named = Object.keys(EXAM_INTONATION_TYPES).filter(k => EXAM_INTONATION_TYPES[k].match.test(norm));
+  // A tag follows a statement and asks for yes or no, so mentioning those is not a second reason
+  if (item.type === "tag" && named.includes("tag")) {
+    named = named.filter(k => k !== "statement" && k !== "yesno");
+  }
   const whyOk = named.length === 1 && named[0] === item.type;
   const share = (dirOk ? 0.5 : 0) + (whyOk ? 0.5 : 0);
-  return { ok: share === 1, share, dirOk, whyOk, expected: `It is ${type.dir} because ${type.label}.` };
+  // For tags, the correction also shows where the voice rises
+  const marked = item.type === "tag" ? ` ${item.text.replace(", ", ", ➚")}` : "";
+  return { ok: share === 1, share, dirOk, whyOk, expected: `It is ${type.dir} because ${type.label}.${marked}` };
 }
 
 // Ex 1-3 score 1 point per item; Ex 4 to Ex 7 are worth 2 points each
@@ -682,9 +586,21 @@ function scoreExamPaper(ex) {
 
 // Underline the grapheme that spells the tested vowel (first vowel letters by default)
 const EXAM_UNDERLINE_OVERRIDES = {
+  "machine|i:": { sub: "i" },
+  "police|i:": { sub: "i" },
+  "says|e": { sub: "ay" },
+  "guest|e": { sub: "e" },
+  "guilt|i": { sub: "i" },
+  "wooed|uː": { sub: "oo" },
+  "cooed|uː": { sub: "oo" },
+  "shooed|uː": { sub: "oo" },
+  "crew|uː": { sub: "ew" },
+  "chew|uː": { sub: "ew" },
   "stewed|uː": { sub: "ew" },
+  "guard|a:": { sub: "a" },
   "system|ɪ": { sub: "y" }, "system|i": { sub: "y" },
-  "pretty|i": { sub: "y", last: true }, "pretty|ɪ": { sub: "y", last: true },
+  "pretty|i": { sub: "e" }, "pretty|ɪ": { sub: "e" },
+  "sofa|ə": { sub: "a", last: true },
   "father|ə": { sub: "er", last: true },
   "sister|ə": { sub: "er", last: true },
   "teacher|ə": { sub: "er", last: true },
@@ -777,11 +693,11 @@ function initExamPaper(isFirst = false) {
     : shuffle(EXAM_STRESS_WORDS).slice(0, 4);
   ex.ex6 = ex6Words.map(item => ({ item, answer: "", result: null }));
 
-  // Exercise 7: one command, exclamation, yes-no question and wh-question
+  // Exercise 7: 4 distinct sentence types (first paper uses the class exam set; later papers always have one question tag + 3 other types)
   const ex7Items = isFirst
     ? EXAM_INTONATION_SENTENCES.slice(0, 4)
-    : shuffle(["command", "exclamation", "yesno", "wh"].map(type =>
-        shuffle(EXAM_INTONATION_SENTENCES.filter(x => x.type === type))[0]));
+    : shuffle(["tag", ...shuffle(["command", "exclamation", "yesno", "wh", "statement"]).slice(0, 3)]).map(type =>
+        shuffle(EXAM_INTONATION_SENTENCES.filter(x => x.type === type))[0]);
   ex.ex7 = ex7Items.map(item => ({ item, answer: "", result: null }));
 }
 
@@ -991,7 +907,7 @@ function renderExam() {
                     class="${inpCls}"
                     data-exam-ex2="${idx}"
                     value="${escapeHtml(entry.answer)}"
-                    placeholder="[symbol]: height position rounding long/short..."
+                    placeholder="[symbol]: quality (length)"
                     autocomplete="off"
                     autocorrect="off"
                     autocapitalize="off"
@@ -1275,7 +1191,7 @@ function renderExam() {
                     class="${inpCls}"
                     data-exam-ex6="${idx}"
                     value="${escapeHtml(entry.answer)}"
-                    placeholder="type the word with ' before the stress"
+                    placeholder="e.g. pro'ceed"
                     aria-label="Mark the stress in ${escapeHtml(entry.item.word)}"
                     autocomplete="off"
                     autocorrect="off"
@@ -1321,19 +1237,19 @@ function renderExam() {
                   <span class="idx-dot">${idx + 1}.</span>
                   <span>${escapeHtml(entry.item.text)}</span>
                 </div>
-                  <input
-                    type="text"
-                    class="${inpCls}"
-                    data-exam-ex7="${idx}"
-                    value="${escapeHtml(entry.answer)}"
-                    placeholder="It is ... because it is ..."
-                    aria-label="Intonation and reason for: ${escapeHtml(entry.item.text)}"
-                    autocomplete="off"
-                    autocorrect="off"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    ${ex.submitted && r.ok ? "readonly" : ""}
-                  />
+                <input
+                  type="text"
+                  class="${inpCls}"
+                  data-exam-ex7="${idx}"
+                  value="${escapeHtml(entry.answer)}"
+                  placeholder="It is ... because it is ..."
+                  aria-label="Intonation and reason for: ${escapeHtml(entry.item.text)}"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  ${ex.submitted && r.ok ? "readonly" : ""}
+                />
                 ${ex.submitted ? `
                   <div class="exam-correction ${r.ok ? "ok" : "bad"}">
                     <div>
@@ -1531,7 +1447,8 @@ function renderExam() {
 
   // Wire Exercise 6 and 7 inputs
   [6, 7].forEach(n => {
-    stageEl.querySelectorAll(`[data-exam-ex${n}]`).forEach((inp, idx) => {
+    stageEl.querySelectorAll(`[data-exam-ex${n}]`).forEach(inp => {
+      const idx = Number(inp.dataset[`examEx${n}`]);
       inp.addEventListener("input", e => {
         state.exam[`ex${n}`][idx].answer = e.target.value;
       });
@@ -1562,7 +1479,7 @@ function renderExam() {
 }
 
 // ============================================================
-// MODE 0: TYPE EXAM (Pure No-Hint Free Recall)
+// CONSONANT FEATURE GRADER (used by Mock Exam Exercise 1)
 // ============================================================
 const PLACE_PATTERNS = [
   { canonical: "Palato-alveolar", regex: /\bpalato[\s-]?alveolar\b/i },
@@ -1644,310 +1561,6 @@ function gradeTypedAnswer(rawInput, target) {
     foundVoicing,
     leftover
   };
-}
-
-function initTypingSession(customIds = null) {
-  const tp = state.typing;
-  tp.score = 0;
-  tp.streak = 0;
-  tp.correctCount = 0;
-  tp.answeredCount = 0;
-  tp.missedIds = [];
-  tp.finished = false;
-  tp.attempts = 0;
-  tp.solved = false;
-  tp.revealed = false;
-  tp.result = null;
-  tp.inputValue = "";
-  tp.index = 0;
-
-  if (tp.deckMode === "deck") {
-    const ids = customIds && customIds.length > 0
-      ? shuffle(customIds)
-      : shuffle(PHONEMES.map(p => p.id));
-    tp.queue = ids;
-    tp.totalInDeck = ids.length;
-    tp.target = PHONEME_BY_ID[tp.queue[0]];
-  } else {
-    tp.queue = [];
-    tp.totalInDeck = 0;
-    tp.target = pickNextPhoneme();
-  }
-}
-
-function advanceTypingCard() {
-  const tp = state.typing;
-  tp.attempts = 0;
-  tp.solved = false;
-  tp.revealed = false;
-  tp.result = null;
-  tp.inputValue = "";
-
-  if (tp.deckMode === "deck") {
-    tp.index += 1;
-    if (tp.index >= tp.queue.length) {
-      tp.finished = true;
-      sound.playVictory();
-      render();
-      return;
-    }
-    tp.target = PHONEME_BY_ID[tp.queue[tp.index]];
-  } else {
-    tp.index += 1;
-    tp.target = pickNextPhoneme(tp.target ? tp.target.id : null);
-  }
-
-  sound.playTick();
-  render();
-}
-
-function revealTypingAnswer() {
-  const tp = state.typing;
-  if (tp.finished || tp.solved || tp.revealed) return;
-  if (tp.attempts === 0) {
-    tp.answeredCount += 1;
-    recordResult(tp.target.id, false);
-    tp.streak = 0;
-    if (!tp.missedIds.includes(tp.target.id)) {
-      tp.missedIds.push(tp.target.id);
-    }
-  }
-  tp.revealed = true;
-  if (!tp.result) {
-    tp.result = gradeTypedAnswer(tp.inputValue, tp.target);
-  }
-  sound.playWrong();
-  render();
-}
-
-function submitTypingAnswer(rawValue) {
-  const tp = state.typing;
-  if (tp.finished) return;
-
-  if (tp.solved || tp.revealed) {
-    advanceTypingCard();
-    return;
-  }
-
-  const trimmed = String(rawValue || "").trim();
-  if (!trimmed) return;
-
-  tp.inputValue = rawValue;
-  const isFirstAttempt = tp.attempts === 0;
-  tp.attempts += 1;
-
-  const res = gradeTypedAnswer(trimmed, tp.target);
-  tp.result = res;
-
-  if (isFirstAttempt) {
-    tp.answeredCount += 1;
-    recordResult(tp.target.id, res.ok);
-  }
-
-  if (res.ok) {
-    tp.solved = true;
-    if (isFirstAttempt) {
-      tp.correctCount += 1;
-      tp.streak += 1;
-      tp.score += 150 + Math.min(tp.streak - 1, 6) * 25;
-    } else {
-      tp.score += 75;
-    }
-    sound.playCorrect(Math.max(1, tp.streak));
-  } else {
-    if (isFirstAttempt) {
-      tp.streak = 0;
-      if (!tp.missedIds.includes(tp.target.id)) {
-        tp.missedIds.push(tp.target.id);
-      }
-    }
-    sound.playWrong();
-  }
-
-  render();
-}
-
-function renderTyping() {
-  const tp = state.typing;
-
-  if (tp.finished) {
-    const acc = tp.answeredCount > 0
-      ? Math.round((tp.correctCount / tp.answeredCount) * 100)
-      : 0;
-    const missedPhonemes = tp.missedIds.map(id => PHONEME_BY_ID[id]).filter(Boolean);
-
-    stageEl.innerHTML = `
-      <div class="summary-panel">
-        <div class="no-hint-pill">No-Hint Typing Complete</div>
-        <div class="summary-score">${acc}%</div>
-        <div class="summary-grid">
-          <div class="stat-chip"><span class="label">Correct</span><span class="value">${tp.correctCount} / ${tp.answeredCount}</span></div>
-          <div class="stat-chip"><span class="label">Score</span><span class="value">${tp.score}</span></div>
-          <div class="stat-chip"><span class="label">Missed</span><span class="value">${missedPhonemes.length}</span></div>
-        </div>
-        ${missedPhonemes.length > 0 ? `
-          <div style="margin-top:6px;font-size:0.86rem;color:var(--text-muted);font-weight:600;">Review what you missed:</div>
-          <div class="missed-list">
-            ${missedPhonemes.map(p => `
-              <div class="missed-item">
-                <strong>${escapeHtml(p.symbol)}</strong> : ${escapeHtml(formatDescription(p))}
-              </div>
-            `).join("")}
-          </div>
-        ` : `<p style="color:var(--ok);font-weight:700;">Flawless run! Every single consonant nailed from pure memory.</p>`}
-        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px;">
-          ${missedPhonemes.length > 0 ? `
-            <button class="btn btn-primary" id="typingDrillMissedBtn">Drill Missed Only (${missedPhonemes.length})</button>
-          ` : ""}
-          <button class="btn ${missedPhonemes.length === 0 ? "btn-primary" : ""}" id="typingNewDeckBtn">New Full 25-Card Run</button>
-        </div>
-      </div>
-    `;
-
-    const drillBtn = document.getElementById("typingDrillMissedBtn");
-    if (drillBtn) {
-      drillBtn.addEventListener("click", () => {
-        initTypingSession([...tp.missedIds]);
-        sound.playTick();
-        render();
-      });
-    }
-    document.getElementById("typingNewDeckBtn").addEventListener("click", () => {
-      initTypingSession();
-      sound.playTick();
-      render();
-    });
-    return;
-  }
-
-  const t = tp.target;
-  const r = tp.result;
-  const done = tp.solved || tp.revealed;
-  const hasAttempt = tp.attempts > 0 || tp.revealed;
-  const inputCls = tp.solved
-    ? "typing-input is-ok"
-    : (hasAttempt ? "typing-input is-bad" : "typing-input");
-  const progressLabel = tp.deckMode === "deck"
-    ? `${tp.index + 1} / ${tp.totalInDeck}`
-    : `#${tp.index + 1}`;
-
-  stageEl.innerHTML = `
-    <div class="hud-bar">
-      <div class="hud-stats">
-        <div class="stat-chip"><span class="label">${tp.deckMode === "deck" ? "Card" : "Round"}</span><span class="value">${progressLabel}</span></div>
-        <div class="stat-chip"><span class="label">Score</span><span class="value">${tp.score}</span></div>
-        <div class="stat-chip streak"><span class="label">Streak</span><span class="value">🔥 ${tp.streak}</span></div>
-        <div class="stat-chip"><span class="label">1st-Try Acc</span><span class="value">${tp.answeredCount > 0 ? `${Math.round((tp.correctCount / tp.answeredCount) * 100)}%` : "—"}</span></div>
-      </div>
-      <div class="hud-actions">
-        <button class="btn btn-sm" id="typingDeckToggle">
-          ${tp.deckMode === "deck" ? "Mode: All 25 Deck" : "Mode: Endless"}
-        </button>
-        <button class="btn btn-sm" id="typingRestartBtn">Restart</button>
-      </div>
-    </div>
-
-    <div class="prompt-card">
-      <span class="no-hint-pill">No Hints • Pure Recall</span>
-      <div class="ipa-hero">${escapeHtml(t.symbol)}</div>
-    </div>
-
-    <form class="typing-form" id="typingForm" autocomplete="off">
-      <input
-        id="typingInput"
-        class="${inputCls}"
-        type="text"
-        value="${escapeHtml(tp.inputValue)}"
-        placeholder="Type full answer..."
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="off"
-        spellcheck="false"
-        ${done ? "readonly" : ""}
-      />
-      <button class="btn btn-primary" type="submit" id="typingSubmitBtn">
-        ${done ? "Next →" : (tp.attempts > 0 ? "Retry" : "Check")}
-      </button>
-      ${!done && tp.attempts > 0 ? `
-        <button class="btn" type="button" id="typingSkipBtn">Skip →</button>
-      ` : ""}
-    </form>
-
-    ${hasAttempt ? `
-      <div class="feedback-banner ${tp.solved ? "ok" : "bad"}" style="max-width:720px;width:100%;margin:0 auto;">
-        <div>
-          ${tp.solved ? `
-            <strong>${tp.attempts === 1 ? "Exact match!" : `Got it on attempt #${tp.attempts}!`}</strong>
-            <span class="ipa-inline">${escapeHtml(t.symbol)}</span> : ${escapeHtml(formatDescription(t))}
-          ` : `
-            <strong>Not quite (attempt #${tp.attempts}) — Answer:</strong>
-            <span class="ipa-inline">${escapeHtml(t.symbol)}</span> : ${escapeHtml(formatDescription(t))}
-            ${!r.noExtra ? `<div style="font-size:0.82rem;margin-top:4px;opacity:0.9;">Check spelling / extra text: "<code>${escapeHtml(r.leftover)}</code>"</div>` : ""}
-          `}
-        </div>
-        <div style="font-size:0.82rem;opacity:0.85;">
-          ${done ? "Press <strong>Enter</strong> for next" : "Retype and press <strong>Enter</strong>"}
-        </div>
-      </div>
-
-      <div class="typing-breakdown">
-        <div class="breakdown-card ${r.placeOk ? "ok" : "bad"}">
-          <span class="bd-label">Place ${r.placeOk ? "✓" : "✗"}</span>
-          <span class="bd-val">${escapeHtml(t.place)}</span>
-        </div>
-        <div class="breakdown-card ${r.mannerOk ? "ok" : "bad"}">
-          <span class="bd-label">Manner ${r.mannerOk ? "✓" : "✗"}</span>
-          <span class="bd-val">${escapeHtml(t.manner)}</span>
-        </div>
-        <div class="breakdown-card ${r.voicingOk ? "ok" : "bad"}">
-          <span class="bd-label">Voicing ${r.voicingOk ? "✓" : "✗"}</span>
-          <span class="bd-val">${escapeHtml(t.voicing)}</span>
-        </div>
-      </div>
-    ` : `
-      <div style="text-align:center;color:var(--text-dim);font-size:0.84rem;">
-        Type the full classification from memory and press <strong>Enter</strong>.
-      </div>
-    `}
-  `;
-
-  const inputEl = document.getElementById("typingInput");
-  const formEl = document.getElementById("typingForm");
-
-  if (!done && inputEl) {
-    inputEl.focus();
-    const len = inputEl.value.length;
-    inputEl.setSelectionRange(len, len);
-    inputEl.addEventListener("input", e => {
-      state.typing.inputValue = e.target.value;
-    });
-  } else if (done) {
-    const submitBtn = document.getElementById("typingSubmitBtn");
-    if (submitBtn) submitBtn.focus();
-  }
-
-  formEl.addEventListener("submit", e => {
-    e.preventDefault();
-    submitTypingAnswer(inputEl ? inputEl.value : state.typing.inputValue);
-  });
-
-  const skipBtn = document.getElementById("typingSkipBtn");
-  if (skipBtn) {
-    skipBtn.addEventListener("click", advanceTypingCard);
-  }
-
-  document.getElementById("typingDeckToggle").addEventListener("click", () => {
-    state.typing.deckMode = state.typing.deckMode === "deck" ? "endless" : "deck";
-    initTypingSession();
-    sound.playTick();
-    render();
-  });
-
-  document.getElementById("typingRestartBtn").addEventListener("click", () => {
-    initTypingSession();
-    sound.playTick();
-    render();
-  });
 }
 
 // ============================================================
@@ -2391,24 +2004,50 @@ function renderTranscribe() {
 }
 
 // ============================================================
-// MODE 0C: VOWELS [i:] · [i] · [e] · [æ] (Symbol, Quality & Quantity)
+// MODE 0C: ALL 12 VOWELS — Front, Back & Central (Quality, Quantity, Listen & Odd)
 // ============================================================
 const FRONT_VOWELS = ["i:", "i", "e", "æ"];
+const BACK_VOWEL_IDS = ["uː", "ʊ", "ɔː", "ɒ", "a:"];
+const CENTRAL_VOWEL_IDS = ["ɜː", "ə", "ʌ"];
+const ALL_VOWEL_IDS = [...FRONT_VOWELS, ...BACK_VOWEL_IDS, ...CENTRAL_VOWEL_IDS];
+
 const VOWEL_QUANTITIES = ["long", "short"];
-const VOWEL_HEIGHTS = ["close", "half-close", "open-mid", "open"];
+const VOWEL_HEIGHTS = ["close", "half-close", "mid", "open-mid", "open"];
 const VOWEL_BACKNESSES = ["front", "central", "back"];
 const VOWEL_ROUNDINGS = ["unrounded", "rounded"];
 
+const ALL_VOWEL_WORDS = [
+  ...VOWEL_I_WORDS.map(w => ({ ...w, group: "front" })),
+  ...BACK_VOWEL_WORDS.map(w => ({ ...w, group: "back" })),
+  ...CENTRAL_VOWEL_WORDS.map(w => ({ ...w, group: "central" }))
+];
+
+const CENTRAL_LISTEN_PAIRS = [
+  { a: { word: "bird", ipa: "/bɜːd/", vowel: "ɜː" }, b: { word: "bud", ipa: "/bʌd/", vowel: "ʌ" } },
+  { a: { word: "shirt", ipa: "/ʃɜːt/", vowel: "ɜː" }, b: { word: "shut", ipa: "/ʃʌt/", vowel: "ʌ" } },
+  { a: { word: "hurt", ipa: "/hɜːt/", vowel: "ɜː" }, b: { word: "hut", ipa: "/hʌt/", vowel: "ʌ" } },
+  { a: { word: "turn", ipa: "/tɜːn/", vowel: "ɜː" }, b: { word: "ton", ipa: "/tʌn/", vowel: "ʌ" } },
+  { a: { word: "burn", ipa: "/bɜːn/", vowel: "ɜː" }, b: { word: "bun", ipa: "/bʌn/", vowel: "ʌ" } },
+  { a: { word: "fern", ipa: "/fɜːn/", vowel: "ɜː" }, b: { word: "fun", ipa: "/fʌn/", vowel: "ʌ" } }
+];
+
 const VBUILD_ROWS = [
-  { key: "selSymbol", label: "1. Phonetic Symbol", options: FRONT_VOWELS, isIpa: true },
+  { key: "selSymbol", label: "1. Phonetic Symbol", options: ALL_VOWEL_IDS, isIpa: true },
   { key: "selQuantity", label: "2. Quantity (Length)", options: VOWEL_QUANTITIES, isIpa: false },
   { key: "selHeight", label: "3. Quality — Tongue Height", options: VOWEL_HEIGHTS, isIpa: false },
   { key: "selBackness", label: "4. Quality — Tongue Position", options: VOWEL_BACKNESSES, isIpa: false },
   { key: "selRounding", label: "5. Quality — Lip Rounding", options: VOWEL_ROUNDINGS, isIpa: false }
 ];
 
+function getAnyVowelSpec(entry) {
+  if (!entry) return null;
+  if (entry.group === "back" || BACK_VOWEL_SPECS[entry.vowel]) return BACK_VOWEL_SPECS[entry.vowel];
+  if (entry.group === "central" || CENTRAL_VOWEL_SPECS[entry.vowel]) return CENTRAL_VOWEL_SPECS[entry.vowel];
+  return VOWEL_SPECS[entry.vowel];
+}
+
 function vowelLabel(v) {
-  const sp = VOWEL_SPECS[v];
+  const sp = VOWEL_SPECS[v] || BACK_VOWEL_SPECS[v] || CENTRAL_VOWEL_SPECS[v];
   return sp ? `${sp.symbol} ${sp.quantity}` : v;
 }
 
@@ -2417,11 +2056,28 @@ function formatVowelAnswer(item) {
   return `${item.word} > ${sp.symbol}: ${sp.quality} (${sp.quantity})`;
 }
 
+function formatAnyVowelAnswer(item) {
+  const sp = getAnyVowelSpec(item);
+  return `${item.word} > ${sp.symbol}: ${sp.quality} (${sp.quantity})`;
+}
+
 function vowelClass(v) {
-  if (v === "i:") return "long";
-  if (v === "i") return "short";
-  if (v === "e") return "mid";
+  if (v === "i:" || v === "uː" || v === "ɜː") return "long";
+  if (v === "i" || v === "ʊ" || v === "ə") return "short";
+  if (v === "e" || v === "ɔː" || v === "ʌ") return "mid";
+  if (v === "a:") return "open-unrounded";
   return "low";
+}
+
+function gradeAnyVowelTypedAnswer(rawInput, item) {
+  if (item.group === "back") return gradeBackVowelTypedAnswer(rawInput, item);
+  if (item.group === "central") return gradeCentralVowelTypedAnswer(rawInput, item);
+  return gradeVowelTypedAnswer(rawInput, item);
+}
+
+function speakAnyVowelWord(item, rate = 0.88) {
+  const lang = item && item.group === "front" ? "en-US" : "en-GB";
+  speakWord(item.word, rate, lang);
 }
 
 function updateVowelKbdHint() {
@@ -2587,23 +2243,36 @@ function initVowelDeckSession(customIndices = null) {
   let indices;
   if (customIndices && customIndices.length > 0) {
     indices = shuffle(customIndices);
-  } else {
-    // 4 words per round for Build (1 per front vowel), 40 words for Type (10 per front vowel)
-    const limit = v.subMode === "build" ? VOWEL_BUILD_ROUND_LIMIT : SESSION_WORD_LIMIT;
-    const perVowel = Math.max(1, Math.floor(limit / FRONT_VOWELS.length));
-    const picked = FRONT_VOWELS.flatMap(vw => {
+  } else if (v.subMode === "build") {
+    // 6 words per round for Build: 2 front + 2 back + 2 central (all distinct vowels)
+    const chosenVowels = [
+      ...shuffle(FRONT_VOWELS).slice(0, 2),
+      ...shuffle(BACK_VOWEL_IDS).slice(0, 2),
+      ...shuffle(CENTRAL_VOWEL_IDS).slice(0, 2)
+    ];
+    const picked = chosenVowels.map(vw => {
       const matching = [];
-      VOWEL_I_WORDS.forEach((w, idx) => {
+      ALL_VOWEL_WORDS.forEach((w, idx) => {
         if (w.vowel === vw) matching.push(idx);
       });
-      return shuffle(matching).slice(0, perVowel);
+      return matching[Math.floor(Math.random() * matching.length)];
+    });
+    indices = shuffle(picked);
+  } else {
+    // 24 balanced words for Type: 2 random words from each of the 12 vowels
+    const picked = ALL_VOWEL_IDS.flatMap(vw => {
+      const matching = [];
+      ALL_VOWEL_WORDS.forEach((w, idx) => {
+        if (w.vowel === vw) matching.push(idx);
+      });
+      return shuffle(matching).slice(0, 2);
     });
     indices = shuffle(picked);
   }
 
   v.queue = indices;
   v.totalInDeck = indices.length;
-  v.target = VOWEL_I_WORDS[v.queue[0]];
+  v.target = ALL_VOWEL_WORDS[v.queue[0]];
 }
 
 function advanceVowelDeckCard() {
@@ -2616,7 +2285,7 @@ function advanceVowelDeckCard() {
     render();
     return;
   }
-  v.target = VOWEL_I_WORDS[v.queue[v.index]];
+  v.target = ALL_VOWEL_WORDS[v.queue[v.index]];
   sound.playTick();
   render();
 }
@@ -2637,7 +2306,7 @@ function submitVowelBuild() {
     return;
   }
 
-  const spec = VOWEL_SPECS[v.target.vowel];
+  const spec = getAnyVowelSpec(v.target);
   const res = {
     symbolOk: v.selSymbol === spec.id,
     quantityOk: v.selQuantity === spec.quantity,
@@ -2681,7 +2350,7 @@ function submitVowelTyped(rawValue) {
   v.typeInput = rawValue;
   const isFirst = v.typeAttempts === 0;
   v.typeAttempts += 1;
-  const res = gradeVowelTypedAnswer(trimmed, v.target);
+  const res = gradeAnyVowelTypedAnswer(trimmed, v.target);
   v.typeResult = res;
 
   if (isFirst) {
@@ -2714,19 +2383,39 @@ function submitVowelTyped(rawValue) {
 function nextVowelListenRound(autoPlay = false) {
   const v = state.vowels;
   const prevWord = v.listenRound ? v.listenRound.options[v.listenRound.answerIdx].word : null;
-  const pool = VOWEL_FRONT_QUADS.filter(
-    q => !FRONT_VOWELS.some(vw => q[vw].word === prevWord)
-  );
-  const quad = pool[Math.floor(Math.random() * pool.length)];
-  const opts = shuffle(
-    FRONT_VOWELS.map(vw => ({ ...quad[vw], vowel: vw }))
-  );
+  const groups = ["front", "back", "central"];
+  const pickedGroup = groups[Math.floor(Math.random() * groups.length)];
+
+  let opts = [];
+  let compareList = [];
+  let lang = "en-US";
+
+  if (pickedGroup === "front") {
+    const pool = VOWEL_FRONT_QUADS.filter(q => !FRONT_VOWELS.some(vw => q[vw].word === prevWord));
+    const quad = pool[Math.floor(Math.random() * pool.length)];
+    compareList = FRONT_VOWELS.map(vw => ({ ...quad[vw], vowel: vw }));
+    opts = shuffle(compareList);
+    lang = "en-US";
+  } else if (pickedGroup === "back") {
+    const pool = BACK_LISTEN_PAIRS.filter(p => p.long.word !== prevWord && p.short.word !== prevWord);
+    const pair = pool[Math.floor(Math.random() * pool.length)];
+    compareList = [{ ...pair.long }, { ...pair.short }];
+    opts = shuffle(compareList);
+    lang = "en-GB";
+  } else {
+    const pool = CENTRAL_LISTEN_PAIRS.filter(p => p.a.word !== prevWord && p.b.word !== prevWord);
+    const pair = pool[Math.floor(Math.random() * pool.length)];
+    compareList = [{ ...pair.a }, { ...pair.b }];
+    opts = shuffle(compareList);
+    lang = "en-GB";
+  }
+
   const answerIdx = Math.floor(Math.random() * opts.length);
   v.focusIdx = 0;
-  v.listenRound = { quad, options: opts, answerIdx, chosenIdx: null };
+  v.listenRound = { options: opts, compareList, lang, answerIdx, chosenIdx: null };
   if (autoPlay) {
     setTimeout(() => {
-      speakWord(opts[answerIdx].word, v.slowSpeech ? 0.65 : 0.88);
+      speakWord(opts[answerIdx].word, v.slowSpeech ? 0.65 : 0.88, lang);
     }, 120);
   }
 }
@@ -2753,12 +2442,12 @@ function answerVowelListen(idx) {
 
 function nextVowelOddRound() {
   const v = state.vowels;
-  const majorityVowel = FRONT_VOWELS[Math.floor(Math.random() * FRONT_VOWELS.length)];
-  const otherVowels = FRONT_VOWELS.filter(x => x !== majorityVowel);
+  const majorityVowel = ALL_VOWEL_IDS[Math.floor(Math.random() * ALL_VOWEL_IDS.length)];
+  const otherVowels = ALL_VOWEL_IDS.filter(x => x !== majorityVowel);
   const oddVowel = otherVowels[Math.floor(Math.random() * otherVowels.length)];
-  const majorityPool = shuffle(VOWEL_I_WORDS.filter(w => w.vowel === majorityVowel)).slice(0, 3);
+  const majorityPool = shuffle(ALL_VOWEL_WORDS.filter(w => w.vowel === majorityVowel)).slice(0, 3);
   const majWords = new Set(majorityPool.flatMap(m => (m.quad ? m.quad.map(q => q.word) : [m.word])));
-  const oddPool = VOWEL_I_WORDS.filter(w => w.vowel === oddVowel && !majWords.has(w.word));
+  const oddPool = ALL_VOWEL_WORDS.filter(w => w.vowel === oddVowel && !majWords.has(w.word));
   const oddWord = oddPool[Math.floor(Math.random() * oddPool.length)];
   const options = shuffle([...majorityPool, oddWord]);
   const oddIdx = options.findIndex(o => o.word === oddWord.word);
@@ -2828,12 +2517,12 @@ function renderVowels() {
 
   if (isDeckMode && v.finished) {
     const acc = v.answeredCount > 0 ? Math.round((v.correctCount / v.answeredCount) * 100) : 0;
-    const missedWords = v.missedIndices.map(i => VOWEL_I_WORDS[i]).filter(Boolean);
+    const missedWords = v.missedIndices.map(i => ALL_VOWEL_WORDS[i]).filter(Boolean);
 
     stageEl.innerHTML = `
       ${subNavHtml}
       <div class="summary-panel">
-        <div class="prompt-kicker">Front Vowels Exercise Complete</div>
+        <div class="prompt-kicker">All 12 Vowels Exercise Complete</div>
         <div class="summary-score">${acc}%</div>
         <div class="summary-grid">
           <div class="stat-chip"><span class="label">1st-Try Correct</span><span class="value">${v.correctCount} / ${v.answeredCount}</span></div>
@@ -2845,16 +2534,16 @@ function renderVowels() {
           <div class="missed-list">
             ${missedWords.map(item => `
               <div class="missed-item">
-                ${escapeHtml(formatVowelAnswer(item))}
+                ${escapeHtml(formatAnyVowelAnswer(item))}
               </div>
             `).join("")}
           </div>
-        ` : `<p style="color:var(--ok);font-weight:700;">Perfect score on all ${v.totalInDeck} front-vowel words!</p>`}
+        ` : `<p style="color:var(--ok);font-weight:700;">Perfect score on all ${v.totalInDeck} vowel words!</p>`}
         <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px;">
           ${missedWords.length > 0 ? `
             <button class="btn btn-primary" id="vDrillMissedBtn">Drill Missed Only (${missedWords.length})</button>
           ` : ""}
-          <button class="btn ${missedWords.length === 0 ? "btn-primary" : ""}" id="vNewDeckBtn">New Random ${v.subMode === "build" ? `${VOWEL_BUILD_ROUND_LIMIT}-Word Round` : `${SESSION_WORD_LIMIT}-Word Run`}</button>
+          <button class="btn ${missedWords.length === 0 ? "btn-primary" : ""}" id="vNewDeckBtn">New Random ${v.subMode === "build" ? "6-Word Round" : "24-Word Run"}</button>
         </div>
       </div>
     `;
@@ -2888,7 +2577,7 @@ function renderVowels() {
 
   if (v.subMode === "build") {
     const item = v.target;
-    const spec = VOWEL_SPECS[item.vowel];
+    const spec = getAnyVowelSpec(item);
     const allPicked = VBUILD_ROWS.every(r => v[r.key] !== null);
     const actualByRow = {
       selSymbol: spec.id,
@@ -2923,13 +2612,13 @@ function renderVowels() {
 
     bodyHtml = `
       <div class="prompt-card">
-        <div class="prompt-kicker">Determine Symbol, Quality &amp; Quantity</div>
+        <div class="prompt-kicker">All 12 Vowels (Front · Back · Central) — Symbol, Quality &amp; Quantity</div>
         <p class="exam-instruction">
-          Determine the phonetic symbol for the vowel sound in the word below and state its <strong>quality</strong> and <strong>quantity</strong>.
+          Determine the phonetic symbol for the underlined vowel sound in the word below and state its <strong>quality</strong> and <strong>quantity</strong>.
           e.g. <code>geese &gt; [i:]: close front unrounded (long)</code>
         </p>
         <div class="word-hero-row">
-          <div class="word-hero">${escapeHtml(item.word)}</div>
+          <div class="word-hero">${examUnderlineVowelHtml(item.word, item.vowel)}</div>
           <button type="button" class="speak-btn" id="vSpeakBtn" title="Hear pronunciation (Space)">
             🔊 Hear
           </button>
@@ -2953,7 +2642,7 @@ function renderVowels() {
         <div class="feedback-banner ${v.buildResult.ok ? "ok" : "bad"}" style="max-width:860px;width:100%;margin:0 auto;">
           <div>
             <strong>${v.buildResult.ok ? "Exact!" : "Answer:"}</strong>
-            <span class="ipa-inline">${escapeHtml(formatVowelAnswer(item))}</span>
+            <span class="ipa-inline">${escapeHtml(formatAnyVowelAnswer(item))}</span>
             <div style="font-size:0.82rem;opacity:0.88;margin-top:3px;">${escapeHtml(item.tip)}</div>
           </div>
           <button class="btn btn-primary btn-sm" id="vNextBtn">Next →</button>
@@ -2998,7 +2687,7 @@ function renderVowels() {
     `;
   } else if (v.subMode === "type") {
     const item = v.target;
-    const spec = VOWEL_SPECS[item.vowel];
+    const spec = getAnyVowelSpec(item);
     const r = v.typeResult;
     const hasAttempt = v.typeAttempts > 0;
     const inputCls = v.typeSolved
@@ -3007,13 +2696,13 @@ function renderVowels() {
 
     bodyHtml = `
       <div class="prompt-card">
-        <span class="no-hint-pill">Exam Format • Free Recall</span>
+        <span class="no-hint-pill">All 12 Vowels • Free Recall</span>
         <p class="exam-instruction">
-          Determine the phonetic symbol for the vowel sound in the word below and state its <strong>quality</strong> and <strong>quantity</strong>.
+          Determine the phonetic symbol for the underlined vowel sound in the word below and state its <strong>quality</strong> and <strong>quantity</strong>.
           e.g. <code>geese &gt; [i:]: close front unrounded (long)</code>
         </p>
         <div class="word-hero-row">
-          <div class="word-hero">${escapeHtml(item.word)}</div>
+          <div class="word-hero">${examUnderlineVowelHtml(item.word, item.vowel)}</div>
           <button type="button" class="speak-btn" id="vSpeakBtn" title="Hear pronunciation">
             🔊 Hear
           </button>
@@ -3022,7 +2711,7 @@ function renderVowels() {
 
       <div class="vbuild-quick-keys">
         <span style="font-size:0.78rem;color:var(--text-dim);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Quick insert:</span>
-        ${FRONT_VOWELS.map(vw => `
+        ${ALL_VOWEL_IDS.map(vw => `
           <button type="button" class="ipa-key vowel-key" style="height:36px;font-size:1rem;" data-vtype-insert="[${escapeHtml(vw)}]: " ${v.typeSolved ? "disabled" : ""}>[${escapeHtml(vw)}]</button>
         `).join("")}
       </div>
@@ -3052,7 +2741,7 @@ function renderVowels() {
         <div class="feedback-banner ${v.typeSolved ? "ok" : "bad"}" style="max-width:820px;width:100%;margin:0 auto;">
           <div>
             <strong>${v.typeSolved ? (v.typeAttempts === 1 ? "Exact match!" : `Got it on attempt #${v.typeAttempts}!`) : `Not quite (attempt #${v.typeAttempts}) — Answer:`}</strong>
-            <span class="ipa-inline">${escapeHtml(formatVowelAnswer(item))}</span>
+            <span class="ipa-inline">${escapeHtml(formatAnyVowelAnswer(item))}</span>
             ${!r.noExtra ? `<div style="font-size:0.82rem;margin-top:4px;opacity:0.9;">Check spelling / extra text: "<code>${escapeHtml(r.leftover)}</code>"</div>` : ""}
           </div>
           <div style="font-size:0.82rem;opacity:0.85;">
@@ -3084,7 +2773,7 @@ function renderVowels() {
         </div>
       ` : `
         <div style="text-align:center;color:var(--text-dim);font-size:0.84rem;">
-          Type the phonetic symbol, quality (height · front · unrounded), and quantity (long / short), then press <strong>Enter</strong>.
+          Type the phonetic symbol, quality (height · front/central/back · unrounded/rounded), and quantity (long / short), then press <strong>Enter</strong>.
         </div>
       `}
     `;
@@ -3093,6 +2782,7 @@ function renderVowels() {
     const answered = lr.chosenIdx !== null;
     const answerOpt = lr.options[lr.answerIdx];
     const wasOk = lr.chosenIdx === lr.answerIdx;
+    const gridCls = lr.options.length === 2 ? "vowel-choice-grid two-col" : "vowel-choice-grid";
 
     bodyHtml = `
       <div class="prompt-card">
@@ -3108,7 +2798,7 @@ function renderVowels() {
         <div style="font-size:0.82rem;color:var(--text-dim);">Press <strong>Space</strong> to replay</div>
       </div>
 
-      <div class="vowel-choice-grid">
+      <div class="${gridCls}">
         ${lr.options.map((opt, idx) => {
           let cls = `vowel-btn ${vowelClass(opt.vowel)}-vowel`;
           if (!answered && idx === v.focusIdx) {
@@ -3134,8 +2824,8 @@ function renderVowels() {
             It was <strong>${escapeHtml(answerOpt.word)}</strong> <span class="ipa-inline">${escapeHtml(answerOpt.ipa)}</span>
             (${vowelLabel(answerOpt.vowel)}).
             <div style="display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:8px;">
-              ${FRONT_VOWELS.map(vw => `
-                <button type="button" class="btn btn-sm" data-compare-word="${escapeHtml(lr.quad[vw].word)}">🔊 ${escapeHtml(lr.quad[vw].word)}</button>
+              ${lr.compareList.map(c => `
+                <button type="button" class="btn btn-sm" data-compare-word="${escapeHtml(c.word)}">🔊 ${escapeHtml(c.word)}</button>
               `).join("")}
             </div>
           </div>
@@ -3151,7 +2841,7 @@ function renderVowels() {
 
     bodyHtml = `
       <div class="prompt-card">
-        <div class="prompt-kicker">Odd One Out — /i:/ · /i/ · /e/ · /æ/</div>
+        <div class="prompt-kicker">Odd One Out — All 12 Vowels (Front · Back · Central)</div>
         <div style="font-size:1.2rem;font-weight:700;color:#fff;">
           3 words share the same vowel sound. Pick the <strong>1 word</strong> with the different vowel!
         </div>
@@ -3230,7 +2920,7 @@ function renderVowels() {
     });
     const speakBtn = document.getElementById("vSpeakBtn");
     if (speakBtn) {
-      speakBtn.addEventListener("click", () => speakWord(v.target.word));
+      speakBtn.addEventListener("click", () => speakAnyVowelWord(v.target));
     }
     const submitBtn = document.getElementById("vBuildSubmitBtn");
     if (submitBtn) {
@@ -3282,14 +2972,14 @@ function renderVowels() {
     }
     const speakBtn = document.getElementById("vSpeakBtn");
     if (speakBtn) {
-      speakBtn.addEventListener("click", () => speakWord(v.target.word));
+      speakBtn.addEventListener("click", () => speakAnyVowelWord(v.target));
     }
   } else if (v.subMode === "listen") {
     const lr = v.listenRound;
     const playBtn = document.getElementById("vListenPlayBtn");
     if (playBtn) {
       playBtn.addEventListener("click", () => {
-        speakWord(lr.options[lr.answerIdx].word, v.slowSpeech ? 0.65 : 0.88);
+        speakWord(lr.options[lr.answerIdx].word, v.slowSpeech ? 0.65 : 0.88, lr.lang);
       });
     }
     const slowBtn = document.getElementById("vSlowToggleBtn");
@@ -3304,7 +2994,7 @@ function renderVowels() {
       btn.addEventListener("click", () => answerVowelListen(Number(btn.dataset.listenIdx)));
     });
     stageEl.querySelectorAll("[data-compare-word]").forEach(btn => {
-      btn.addEventListener("click", () => speakWord(btn.dataset.compareWord, v.slowSpeech ? 0.65 : 0.88));
+      btn.addEventListener("click", () => speakWord(btn.dataset.compareWord, v.slowSpeech ? 0.65 : 0.88, lr.lang));
     });
     const nextBtn = document.getElementById("vNextBtn");
     if (nextBtn) {
@@ -3340,19 +3030,7 @@ function bindVowelSubTabs() {
   });
 }
 
-// ============================================================
-// MODE 0D: BACK VOWELS /uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]
-// ============================================================
-const BACK_VOWEL_IDS = ["uː", "ʊ", "ɔː", "ɒ", "a:"];
-const CENTRAL_VOWEL_IDS = ["ɜː", "ə", "ʌ"];
-const BACK_BUILD_ROWS = [
-  { key: "selSymbol", label: "1. Phonetic Symbol", options: BACK_VOWEL_IDS, isIpa: true },
-  { key: "selQuantity", label: "2. Quantity (Length)", options: VOWEL_QUANTITIES, isIpa: false },
-  { key: "selHeight", label: "3. Quality — Tongue Height", options: VOWEL_HEIGHTS, isIpa: false },
-  { key: "selBackness", label: "4. Quality — Tongue Position", options: VOWEL_BACKNESSES, isIpa: false },
-  { key: "selRounding", label: "5. Quality — Lip Rounding", options: VOWEL_ROUNDINGS, isIpa: false }
-];
-
+// Shared Back & Central Vowel Graders (used by All 12 Vowels & Mock Exam)
 function formatCentralVowelAnswer(item) {
   const sp = CENTRAL_VOWEL_SPECS[item.vowel];
   return `${item.word} > ${sp.symbol}: ${sp.quality} (${sp.quantity})`;
@@ -3460,37 +3138,6 @@ function formatBackVowelAnswer(item) {
   return `${item.word} > ${sp.symbol}: ${sp.quality} (${sp.quantity})`;
 }
 
-function backVowelLabel(vw) {
-  if (vw === "uː") return "/uː/ long";
-  if (vw === "ʊ") return "/ʊ/ short";
-  if (vw === "ɔː") return "/ɔː/ long";
-  if (vw === "ɒ") return "/ɒ/ short";
-  return "[a:] long";
-}
-
-function backVowelClass(vw) {
-  if (vw === "uː") return "long";
-  if (vw === "ʊ") return "short";
-  if (vw === "ɔː") return "mid";
-  if (vw === "ɒ") return "low";
-  return "open-unrounded";
-}
-
-function updateBackVowelKbdHint() {
-  const sm = state.backVowels.subMode;
-  if (sm === "sort") {
-    kbdHintEl.textContent = "Shortcuts: ← / → / Tab select • Enter confirm & next • 1–5 instant • Space hear";
-  } else if (sm === "build") {
-    kbdHintEl.textContent = "Shortcuts: ← / → pick • Tab / ↓ next row • Enter check & next • Space hear";
-  } else if (sm === "type") {
-    kbdHintEl.textContent = "Type symbol + quality + quantity (e.g. [a:]: open back unrounded long) • Enter check / next";
-  } else if (sm === "listen") {
-    kbdHintEl.textContent = "Shortcuts: ← / → / Tab select • Enter confirm & next • 1–2 instant • Space replay";
-  } else {
-    kbdHintEl.textContent = "Shortcuts: ← / → / Tab select • Enter confirm & next • 1–4 instant";
-  }
-}
-
 function gradeBackVowelTypedAnswer(rawInput, item) {
   const spec = BACK_VOWEL_SPECS[item.vowel];
   let working = String(rawInput || "")
@@ -3596,1855 +3243,232 @@ function gradeBackVowelTypedAnswer(rawInput, item) {
   return { ok, symbolOk, quantityOk, heightOk, backnessOk, roundingOk, noExtra, leftover };
 }
 
-function resetBackVowelCardState() {
-  const bv = state.backVowels;
-  bv.chosen = null;
-  bv.selSymbol = null;
-  bv.selQuantity = null;
-  bv.selHeight = null;
-  bv.selBackness = null;
-  bv.selRounding = null;
-  bv.activeRow = 0;
-  bv.checked = false;
-  bv.buildResult = null;
-  bv.typeInput = "";
-  bv.typeAttempts = 0;
-  bv.typeSolved = false;
-  bv.typeResult = null;
-  bv.focusIdx = 0;
+
+// ============================================================
+// PRACTICE DRILLS: separate exercises for Mock Exam Ex 4 to Ex 7
+// ============================================================
+const pickRandom = (list, n) => shuffle(list).slice(0, n);
+const pickPerGroup = (list, key, groups, n) =>
+  shuffle(groups.flatMap(g => pickRandom(list.filter(x => x[key] === g), n)));
+
+const DRILLS = {
+  endings: {
+    title: "Exercise 4: Verb Endings",
+    instruction: "Write the sound of the underlined ending: /s/, /z/, /ɪz/, /t/, /d/ or /ɪd/.",
+    placeholder: "/ ... /",
+    keys: ["/s/", "/z/", "/ɪz/", "/t/", "/d/", "/ɪd/"],
+    replace: true, // a key replaces the whole answer
+    // 2 words for each of the 6 sounds
+    deck: () => shuffle([
+      ...pickPerGroup(EXAM_VERB_ENDING_WORDS.s, "sound", EXAM_VERB_SOUNDS.s, 2),
+      ...pickPerGroup(EXAM_VERB_ENDING_WORDS.ed, "sound", EXAM_VERB_SOUNDS.ed, 2)
+    ]),
+    prompt: examEndingHtml,
+    label: item => item.word,
+    grade: gradeVerbEnding,
+    speak: item => item.word,
+    rule: item => item.ending === "ed"
+      ? "-ed: /ɪd/ after the sounds /t/ and /d/, /t/ after other voiceless sounds, /d/ after other voiced sounds."
+      : "-s / -es: /ɪz/ after /s, z, ʃ, ʒ, tʃ, dʒ/, /s/ after other voiceless sounds, /z/ after other voiced sounds."
+  },
+  syllables: {
+    title: "Exercise 5: Syllable Division",
+    instruction: "Type the word and divide it into syllables using /. e.g. hap/py",
+    placeholder: "type the word with / ...",
+    keys: [],
+    deck: () => pickRandom(EXAM_SYLLABLE_WORDS, 10),
+    prompt: item => escapeHtml(item.word),
+    label: item => item.word,
+    grade: gradeSyllableDivision
+  },
+  stress: {
+    title: "Exercise 6: Word Stress",
+    instruction: "Type the word and put ˈ before the stressed syllable. You can use an apostrophe. e.g. pro'ceed",
+    placeholder: "e.g. pro'ceed",
+    keys: ["ˈ"],
+    deck: () => pickRandom(EXAM_STRESS_WORDS, 10),
+    prompt: item => (item.verb ? "to " : "") + escapeHtml(item.word),
+    label: item => item.word,
+    grade: gradeWordStress,
+    speak: item => item.word
+  },
+  intonation: {
+    title: "Exercise 7: Intonation",
+    instruction: "Give the intonation and justify it. e.g. It is rising because it is a yes-no question.",
+    placeholder: "It is ... because it is ...",
+    keys: [],
+    // 2 sentences of each of the 6 types
+    deck: () => pickPerGroup(EXAM_INTONATION_SENTENCES, "type", Object.keys(EXAM_INTONATION_TYPES), 2),
+    prompt: item => escapeHtml(item.text),
+    label: item => item.text,
+    grade: gradeIntonation,
+    speak: item => item.text,
+    longPrompt: true,
+    rule: () => "Commands, exclamations, wh-questions and statements fall. Yes-no questions and question tags that show uncertainty (real questions) rise."
+  }
+};
+
+function initDrill(id, items = null) {
+  state.drills[id] = {
+    queue: items ? shuffle(items) : DRILLS[id].deck(),
+    index: 0, input: "", result: null, attempts: 0,
+    correct: 0, streak: 0, missed: []
+  };
 }
 
-function initBackVowelDeckSession(customIndices = null) {
-  const bv = state.backVowels;
-  bv.score = 0;
-  bv.streak = 0;
-  bv.correctCount = 0;
-  bv.answeredCount = 0;
-  bv.missedIndices = [];
-  bv.finished = false;
-  bv.index = 0;
-  resetBackVowelCardState();
-
-  let indices;
-  if (customIndices && customIndices.length > 0) {
-    indices = shuffle(customIndices);
-  } else if (bv.subMode === "build") {
-    // 4 words per round for Build: pick 4 distinct back vowels (1 random word each)
-    const chosenVowels = shuffle(BACK_VOWEL_IDS).slice(0, VOWEL_BUILD_ROUND_LIMIT);
-    const picked = chosenVowels.map(vw => {
-      const matching = [];
-      BACK_VOWEL_WORDS.forEach((w, idx) => {
-        if (w.vowel === vw) matching.push(idx);
-      });
-      return matching[Math.floor(Math.random() * matching.length)];
-    });
-    indices = shuffle(picked);
-  } else {
-    // Balanced 40-word session for Sort & Type: 8 random words per each of the 5 back vowels
-    const perVowel = Math.max(1, Math.floor(SESSION_WORD_LIMIT / BACK_VOWEL_IDS.length));
-    const picked = BACK_VOWEL_IDS.flatMap(vw => {
-      const matching = [];
-      BACK_VOWEL_WORDS.forEach((w, idx) => {
-        if (w.vowel === vw) matching.push(idx);
-      });
-      return shuffle(matching).slice(0, perVowel);
-    });
-    indices = shuffle(picked);
-  }
-
-  bv.queue = indices;
-  bv.totalInDeck = indices.length;
-  bv.target = BACK_VOWEL_WORDS[bv.queue[0]];
-}
-
-function advanceBackVowelDeckCard() {
-  const bv = state.backVowels;
-  resetBackVowelCardState();
-  bv.index += 1;
-  if (bv.index >= bv.queue.length) {
-    bv.finished = true;
-    sound.playVictory();
-    render();
-    return;
-  }
-  bv.target = BACK_VOWEL_WORDS[bv.queue[bv.index]];
-  sound.playTick();
+function nextDrillItem(d) {
+  d.index += 1;
+  d.input = "";
+  d.result = null;
+  d.attempts = 0;
+  if (d.index >= d.queue.length) sound.playVictory();
+  else sound.playTick();
   render();
 }
 
-function answerBackVowelSort(choice) {
-  const bv = state.backVowels;
-  if (bv.finished || bv.chosen !== null) return;
-  bv.chosen = choice;
-  bv.answeredCount += 1;
-
-  const ok = choice === bv.target.vowel;
-  if (ok) {
-    bv.correctCount += 1;
-    bv.streak += 1;
-    bv.score += 100 + Math.min(bv.streak - 1, 6) * 20;
-    sound.playCorrect(bv.streak);
+function submitDrill(cfg, d) {
+  if (d.result && d.result.ok) return nextDrillItem(d);
+  if (!d.input.trim()) return;
+  const item = d.queue[d.index];
+  d.result = cfg.grade(d.input, item);
+  d.attempts += 1;
+  if (d.result.ok) {
+    if (d.attempts === 1) {
+      d.correct += 1;
+      d.streak += 1;
+    }
+    sound.playCorrect(Math.max(1, d.streak));
   } else {
-    bv.streak = 0;
-    const idx = bv.queue[bv.index];
-    if (!bv.missedIndices.includes(idx)) {
-      bv.missedIndices.push(idx);
+    if (d.attempts === 1) {
+      d.streak = 0;
+      d.missed.push(item);
     }
     sound.playWrong();
   }
   render();
 }
 
-function submitBackVowelBuild() {
-  const bv = state.backVowels;
-  if (bv.finished) return;
-  if (bv.checked) {
-    advanceBackVowelDeckCard();
-    return;
-  }
-
-  const firstUnfilled = BACK_BUILD_ROWS.findIndex(r => bv[r.key] === null);
-  if (firstUnfilled !== -1) {
-    bv.activeRow = firstUnfilled;
+function renderDrill() {
+  const id = state.mode;
+  const cfg = DRILLS[id];
+  const d = state.drills[id];
+  const restart = items => {
+    initDrill(id, items);
     sound.playTick();
     render();
-    return;
-  }
-
-  const spec = BACK_VOWEL_SPECS[bv.target.vowel];
-  const res = {
-    symbolOk: bv.selSymbol === spec.id,
-    quantityOk: bv.selQuantity === spec.quantity,
-    heightOk: bv.selHeight === spec.height,
-    backnessOk: bv.selBackness === spec.backness,
-    roundingOk: bv.selRounding === spec.rounding
   };
-  res.ok = res.symbolOk && res.quantityOk && res.heightOk && res.backnessOk && res.roundingOk;
 
-  bv.checked = true;
-  bv.buildResult = res;
-  bv.answeredCount += 1;
-
-  if (res.ok) {
-    bv.correctCount += 1;
-    bv.streak += 1;
-    bv.score += 150 + Math.min(bv.streak - 1, 6) * 25;
-    sound.playCorrect(bv.streak);
-  } else {
-    bv.streak = 0;
-    const idx = bv.queue[bv.index];
-    if (!bv.missedIndices.includes(idx)) {
-      bv.missedIndices.push(idx);
-    }
-    sound.playWrong();
-  }
-  render();
-}
-
-function submitBackVowelTyped(rawValue) {
-  const bv = state.backVowels;
-  if (bv.finished) return;
-  if (bv.typeSolved) {
-    advanceBackVowelDeckCard();
-    return;
-  }
-
-  const trimmed = String(rawValue || "").trim();
-  if (!trimmed) return;
-
-  bv.typeInput = rawValue;
-  const isFirst = bv.typeAttempts === 0;
-  bv.typeAttempts += 1;
-  const res = gradeBackVowelTypedAnswer(trimmed, bv.target);
-  bv.typeResult = res;
-
-  if (isFirst) {
-    bv.answeredCount += 1;
-  }
-
-  if (res.ok) {
-    bv.typeSolved = true;
-    if (isFirst) {
-      bv.correctCount += 1;
-      bv.streak += 1;
-      bv.score += 180 + Math.min(bv.streak - 1, 6) * 25;
-    } else {
-      bv.score += 80;
-    }
-    sound.playCorrect(Math.max(1, bv.streak));
-  } else {
-    if (isFirst) {
-      bv.streak = 0;
-      const idx = bv.queue[bv.index];
-      if (!bv.missedIndices.includes(idx)) {
-        bv.missedIndices.push(idx);
-      }
-    }
-    sound.playWrong();
-  }
-  render();
-}
-
-function nextBackVowelListenRound(autoPlay = false) {
-  const bv = state.backVowels;
-  const prevWord = bv.listenRound ? bv.listenRound.options[bv.listenRound.answerIdx].word : null;
-  const pool = BACK_LISTEN_PAIRS.filter(
-    p => p.long.word !== prevWord && p.short.word !== prevWord
-  );
-  const pair = pool[Math.floor(Math.random() * pool.length)];
-  const opts = shuffle([
-    { ...pair.long },
-    { ...pair.short }
-  ]);
-  const answerIdx = Math.floor(Math.random() * 2);
-  bv.focusIdx = 0;
-  bv.listenRound = { pair, options: opts, answerIdx, chosenIdx: null };
-  if (autoPlay) {
-    setTimeout(() => {
-      speakWord(opts[answerIdx].word, bv.slowSpeech ? 0.65 : 0.88, "en-GB");
-    }, 120);
-  }
-}
-
-function answerBackVowelListen(idx) {
-  const bv = state.backVowels;
-  const lr = bv.listenRound;
-  if (!lr || lr.chosenIdx !== null) return;
-  lr.chosenIdx = idx;
-  bv.answeredCount += 1;
-
-  const ok = idx === lr.answerIdx;
-  if (ok) {
-    bv.correctCount += 1;
-    bv.streak += 1;
-    bv.score += 120 + Math.min(bv.streak - 1, 6) * 20;
-    sound.playCorrect(bv.streak);
-  } else {
-    bv.streak = 0;
-    sound.playWrong();
-  }
-  render();
-}
-
-function nextBackVowelOddRound() {
-  const bv = state.backVowels;
-  const majorityVowel = BACK_VOWEL_IDS[Math.floor(Math.random() * BACK_VOWEL_IDS.length)];
-  const otherVowels = BACK_VOWEL_IDS.filter(x => x !== majorityVowel);
-  const oddVowel = otherVowels[Math.floor(Math.random() * otherVowels.length)];
-  const majorityPool = shuffle(BACK_VOWEL_WORDS.filter(w => w.vowel === majorityVowel)).slice(0, 3);
-  const majPairs = new Set(majorityPool.map(m => m.pairWord).filter(Boolean));
-  const oddPool = BACK_VOWEL_WORDS.filter(w => w.vowel === oddVowel && !majPairs.has(w.word));
-  const oddWord = oddPool[Math.floor(Math.random() * oddPool.length)];
-  const options = shuffle([...majorityPool, oddWord]);
-  const oddIdx = options.findIndex(o => o.word === oddWord.word);
-  bv.focusIdx = 0;
-  bv.oddRound = { options, oddIdx, majorityVowel, chosenIdx: null };
-}
-
-function answerBackVowelOdd(idx) {
-  const bv = state.backVowels;
-  const or = bv.oddRound;
-  if (!or || or.chosenIdx !== null) return;
-  or.chosenIdx = idx;
-  bv.answeredCount += 1;
-
-  const ok = idx === or.oddIdx;
-  if (ok) {
-    bv.correctCount += 1;
-    bv.streak += 1;
-    bv.score += 120 + Math.min(bv.streak - 1, 6) * 20;
-    sound.playCorrect(bv.streak);
-  } else {
-    bv.streak = 0;
-    sound.playWrong();
-  }
-  render();
-}
-
-function switchBackVowelSubMode(subMode) {
-  const bv = state.backVowels;
-  bv.subMode = subMode;
-  bv.score = 0;
-  bv.streak = 0;
-  bv.correctCount = 0;
-  bv.answeredCount = 0;
-  bv.finished = false;
-  if (subMode === "sort" || subMode === "build" || subMode === "type") {
-    initBackVowelDeckSession();
-  } else if (subMode === "listen") {
-    nextBackVowelListenRound(true);
-  } else if (subMode === "odd") {
-    nextBackVowelOddRound();
-  }
-  updateBackVowelKbdHint();
-  render();
-}
-
-function bindBackVowelSubTabs() {
-  stageEl.querySelectorAll("[data-bvowel-sub]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      if (btn.dataset.bvowelSub !== state.backVowels.subMode) {
-        sound.playTick();
-        switchBackVowelSubMode(btn.dataset.bvowelSub);
-      }
-    });
-  });
-}
-
-function renderBackVowels() {
-  const bv = state.backVowels;
-  const isDeckMode = bv.subMode === "sort" || bv.subMode === "build" || bv.subMode === "type";
-
-  const subNavHtml = `
-    <div class="submode-bar" role="tablist" aria-label="Back Vowel Exercise Type">
-      <button class="submode-pill ${bv.subMode === "sort" ? "active" : ""}" data-bvowel-sub="sort">
-        1. Sort /uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]
-      </button>
-      <button class="submode-pill ${bv.subMode === "build" ? "active" : ""}" data-bvowel-sub="build">
-        2. Quality &amp; Quantity (Build)
-      </button>
-      <button class="submode-pill ${bv.subMode === "type" ? "active" : ""}" data-bvowel-sub="type">
-        3. Quality &amp; Quantity (Type)
-      </button>
-      <button class="submode-pill ${bv.subMode === "listen" ? "active" : ""}" data-bvowel-sub="listen">
-        4. Listen &amp; Pick
-      </button>
-      <button class="submode-pill ${bv.subMode === "odd" ? "active" : ""}" data-bvowel-sub="odd">
-        5. Odd One Out
-      </button>
-    </div>
-  `;
-
-  if (isDeckMode && bv.finished) {
-    const acc = bv.answeredCount > 0 ? Math.round((bv.correctCount / bv.answeredCount) * 100) : 0;
-    const missedWords = bv.missedIndices.map(i => BACK_VOWEL_WORDS[i]).filter(Boolean);
-
+  if (d.index >= d.queue.length) {
     stageEl.innerHTML = `
-      ${subNavHtml}
       <div class="summary-panel">
-        <div class="prompt-kicker">Back Vowels (/uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]) Complete</div>
-        <div class="summary-score">${acc}%</div>
-        <div class="summary-grid">
-          <div class="stat-chip"><span class="label">1st-Try Correct</span><span class="value">${bv.correctCount} / ${bv.answeredCount}</span></div>
-          <div class="stat-chip"><span class="label">Score</span><span class="value">${bv.score}</span></div>
-          <div class="stat-chip"><span class="label">Missed</span><span class="value">${missedWords.length}</span></div>
-        </div>
-        ${missedWords.length > 0 ? `
-          <div style="margin-top:6px;font-size:0.86rem;color:var(--text-muted);font-weight:600;">Words to review:</div>
+        <div class="prompt-kicker">${cfg.title}: Round Complete</div>
+        <div class="summary-score">${Math.round((d.correct / d.queue.length) * 100)}%</div>
+        <div class="stat-chip"><span class="label">1st-Try Correct</span><span class="value">${d.correct} / ${d.queue.length}</span></div>
+        ${d.missed.length ? `
           <div class="missed-list">
-            ${missedWords.map(item => `
-              <div class="missed-item">
-                ${escapeHtml(formatBackVowelAnswer(item))}
-              </div>
+            ${d.missed.map(item => `
+              <div class="missed-item"><strong>${escapeHtml(cfg.label(item))}</strong> → ${escapeHtml(cfg.grade("", item).expected)}</div>
             `).join("")}
           </div>
-        ` : `<p style="color:var(--ok);font-weight:700;">Perfect score on all ${bv.totalInDeck} back-vowel words!</p>`}
-        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px;">
-          ${missedWords.length > 0 ? `
-            <button class="btn btn-primary" id="bvDrillMissedBtn">Drill Missed Only (${missedWords.length})</button>
-          ` : ""}
-          <button class="btn ${missedWords.length === 0 ? "btn-primary" : ""}" id="bvNewDeckBtn">New Random ${bv.subMode === "build" ? `${VOWEL_BUILD_ROUND_LIMIT}-Word Round` : `${SESSION_WORD_LIMIT}-Word Run`}</button>
-        </div>
+          <button class="btn btn-primary" id="drillMissedBtn">Drill Missed Only (${d.missed.length})</button>
+        ` : `<p style="color:var(--ok);font-weight:700;">Perfect round!</p>`}
+        <button class="btn" id="drillNewBtn">New Round</button>
       </div>
     `;
-    bindBackVowelSubTabs();
-    const drillBtn = document.getElementById("bvDrillMissedBtn");
-    if (drillBtn) {
-      drillBtn.addEventListener("click", () => {
-        initBackVowelDeckSession([...bv.missedIndices]);
-        sound.playTick();
-        render();
-      });
-    }
-    document.getElementById("bvNewDeckBtn").addEventListener("click", () => {
-      initBackVowelDeckSession();
-      sound.playTick();
-      render();
-    });
+    const missedBtn = document.getElementById("drillMissedBtn");
+    if (missedBtn) missedBtn.addEventListener("click", () => restart(d.missed));
+    document.getElementById("drillNewBtn").addEventListener("click", () => restart());
     return;
   }
 
-  const accText = bv.answeredCount > 0 ? `${Math.round((bv.correctCount / bv.answeredCount) * 100)}%` : "—";
-  const roundLabel = isDeckMode
-    ? `${bv.index + 1} / ${bv.totalInDeck}`
-    : `${bv.answeredCount + (
-        (bv.subMode === "listen" && bv.listenRound && bv.listenRound.chosenIdx === null) ||
-        (bv.subMode === "odd" && bv.oddRound && bv.oddRound.chosenIdx === null)
-          ? 1 : 0
-      )}`;
+  const item = d.queue[d.index];
+  const r = d.result;
+  const solved = Boolean(r && r.ok);
+  const inputCls = r ? (r.ok ? "typing-input is-ok" : "typing-input is-bad") : "typing-input";
 
-  let bodyHtml = "";
-
-  if (bv.subMode === "sort") {
-    const item = bv.target;
-    const answered = bv.chosen !== null;
-    const wasOk = bv.chosen === item.vowel;
-
-    const btnCls = (val, idx) => {
-      const base = `vowel-btn ${backVowelClass(val)}-vowel`;
-      if (!answered) return idx === bv.focusIdx ? `${base} kbd-focus` : base;
-      if (val === item.vowel) return `${base} correct`;
-      if (val === bv.chosen) return `${base} wrong`;
-      return base;
-    };
-
-    bodyHtml = `
-      <div class="prompt-card">
-        <div class="prompt-kicker">Back Vowels — Which sound is in this word?</div>
-        <div class="word-hero-row">
-          <div class="word-hero">${escapeHtml(item.word)}</div>
-          <button type="button" class="speak-btn" id="bvSpeakBtn" title="Hear pronunciation (Space)">
-            🔊 Hear
-          </button>
-        </div>
-        ${answered ? `
-          <div class="contrast-row">
-            <span class="contrast-chip ${backVowelClass(item.vowel)}">
-              ${escapeHtml(item.word)} ${escapeHtml(item.ipa)}
-            </span>
-            ${item.pairWord ? `
-              <span style="color:var(--text-dim);font-size:0.85rem;">vs</span>
-              <span class="contrast-chip ${backVowelClass(item.pairVowel || (item.vowel === "uː" ? "ʊ" : "uː"))}">
-                ${escapeHtml(item.pairWord)} ${escapeHtml(item.pairIpa)}
-              </span>
-            ` : ""}
-          </div>
-        ` : ""}
+  stageEl.innerHTML = `
+    <div class="hud-bar">
+      <div class="hud-stats">
+        <div class="stat-chip"><span class="label">Item</span><span class="value">${d.index + 1} / ${d.queue.length}</span></div>
+        <div class="stat-chip"><span class="label">1st-Try Correct</span><span class="value">${d.correct}</span></div>
+        <div class="stat-chip streak"><span class="label">Streak</span><span class="value">🔥 ${d.streak}</span></div>
       </div>
-
-      <div class="vowel-choice-grid five-col">
-        <button class="${btnCls("uː", 0)}" data-bvowel-pick="uː" ${answered ? "disabled" : ""}>
-          <span class="key-badge">1</span>
-          <span class="vowel-sym">/uː/</span>
-          <span class="vowel-desc">Long close (<em>fool</em>)</span>
-        </button>
-        <button class="${btnCls("ʊ", 1)}" data-bvowel-pick="ʊ" ${answered ? "disabled" : ""}>
-          <span class="key-badge">2</span>
-          <span class="vowel-sym">/ʊ/</span>
-          <span class="vowel-desc">Short half-close (<em>full</em>)</span>
-        </button>
-        <button class="${btnCls("ɔː", 2)}" data-bvowel-pick="ɔː" ${answered ? "disabled" : ""}>
-          <span class="key-badge">3</span>
-          <span class="vowel-sym">/ɔː/</span>
-          <span class="vowel-desc">Long open-mid (<em>port</em>)</span>
-        </button>
-        <button class="${btnCls("ɒ", 3)}" data-bvowel-pick="ɒ" ${answered ? "disabled" : ""}>
-          <span class="key-badge">4</span>
-          <span class="vowel-sym">/ɒ/</span>
-          <span class="vowel-desc">Short open rounded (<em>pot</em>)</span>
-        </button>
-        <button class="${btnCls("a:", 4)}" data-bvowel-pick="a:" ${answered ? "disabled" : ""}>
-          <span class="key-badge">5</span>
-          <span class="vowel-sym">[a:]</span>
-          <span class="vowel-desc">Long open unrounded (<em>car</em>)</span>
-        </button>
+      <div class="hud-actions">
+        <button class="btn btn-sm" id="drillRestartBtn">Restart</button>
       </div>
+    </div>
 
-      ${answered ? `
-        <div class="feedback-banner ${wasOk ? "ok" : "bad"}" style="max-width:900px;width:100%;margin:0 auto;">
-          <div>
-            <strong>${wasOk ? "Correct!" : "Not quite!"}</strong>
-            <span class="ipa-inline">${escapeHtml(formatBackVowelAnswer(item))}</span>
-            <div style="font-size:0.82rem;opacity:0.88;margin-top:3px;">${escapeHtml(item.tip)}</div>
-          </div>
-          <button class="btn btn-primary btn-sm" id="bvNextBtn">Next →</button>
-        </div>
-      ` : ""}
-    `;
-  } else if (bv.subMode === "build") {
-    const item = bv.target;
-    const spec = BACK_VOWEL_SPECS[item.vowel];
-    const allPicked = BACK_BUILD_ROWS.every(r => bv[r.key] !== null);
-    const actualByRow = {
-      selSymbol: spec.id,
-      selQuantity: spec.quantity,
-      selHeight: spec.height,
-      selBackness: spec.backness,
-      selRounding: spec.rounding
-    };
-
-    const rowStatus = row => {
-      if (!bv.checked) return "";
-      const ok = bv[row.key] === actualByRow[row.key];
-      const expected = row.key === "selSymbol" ? spec.symbol : actualByRow[row.key];
-      return ok
-        ? `<span class="selector-status ok">✓ Correct</span>`
-        : `<span class="selector-status bad">✗ Answer: ${escapeHtml(expected)}</span>`;
-    };
-
-    const chipCls = (row, opt) => {
-      const cls = ["choice-chip"];
-      if (row.isIpa) cls.push("ipa-chip");
-      const actual = actualByRow[row.key];
-      const selected = bv[row.key];
-      if (!bv.checked) {
-        if (selected === opt) cls.push("selected");
-      } else {
-        if (opt === actual) cls.push("correct");
-        else if (opt === selected && selected !== actual) cls.push("wrong");
-      }
-      return cls.join(" ");
-    };
-
-    bodyHtml = `
-      <div class="prompt-card">
-        <div class="prompt-kicker">Back Vowels — Symbol, Quality &amp; Quantity</div>
-        <p class="exam-instruction">
-          Determine the phonetic symbol (<code>[uː]</code>, <code>[ʊ]</code>, <code>[ɔː]</code>, <code>[ɒ]</code>, or <code>[a:]</code>) and state its <strong>quality</strong> and <strong>quantity</strong>.
-          e.g. <code>car &gt; [a:]: open back unrounded (long)</code>
-        </p>
-        <div class="word-hero-row">
-          <div class="word-hero">${escapeHtml(item.word)}</div>
-          <button type="button" class="speak-btn" id="bvSpeakBtn" title="Hear pronunciation (Space)">
-            🔊 Hear
-          </button>
-        </div>
+    <div class="prompt-card">
+      <div class="prompt-kicker">${cfg.title}</div>
+      <p class="exam-instruction">${escapeHtml(cfg.instruction)}</p>
+      <div class="word-hero-row">
+        <div class="word-hero" ${cfg.longPrompt ? 'style="font-size:1.8rem;"' : ""}>${cfg.prompt(item)}</div>
+        ${cfg.speak && r ? `<button type="button" class="speak-btn" id="drillSpeakBtn">🔊 Hear</button>` : ""}
       </div>
+    </div>
 
-      ${bv.checked ? `
-        <div class="feedback-banner ${bv.buildResult.ok ? "ok" : "bad"}" style="max-width:860px;width:100%;margin:0 auto;">
-          <div>
-            <strong>${bv.buildResult.ok ? "Exact!" : "Answer:"}</strong>
-            <span class="ipa-inline">${escapeHtml(formatBackVowelAnswer(item))}</span>
-            <div style="font-size:0.82rem;opacity:0.88;margin-top:3px;">${escapeHtml(item.tip)}</div>
-          </div>
-          <button class="btn btn-primary btn-sm" id="bvNextBtn">Next →</button>
-        </div>
-      ` : ""}
-
-      <div class="vowel-builder">
-        ${BACK_BUILD_ROWS.map((row, rIdx) => `
-          <div class="vbuild-row ${!bv.checked && bv.activeRow === rIdx ? "active-row" : ""}">
-            <div class="selector-header">
-              <span>${escapeHtml(row.label)}</span>
-              ${rowStatus(row)}
-            </div>
-            <div class="chip-row">
-              ${row.options.map(opt => `
-                <button
-                  type="button"
-                  class="${chipCls(row, opt)}"
-                  data-bvbuild-row="${rIdx}"
-                  data-bvbuild-key="${row.key}"
-                  data-bvbuild-val="${escapeHtml(opt)}"
-                  ${bv.checked ? "disabled" : ""}
-                >${escapeHtml(row.isIpa ? `[${opt}]` : opt)}</button>
-              `).join("")}
-            </div>
-          </div>
-        `).join("")}
-
-        <div class="forge-actions">
-          <div style="color:var(--text-muted);font-size:0.84rem;">
-            ${bv.checked
-              ? "Press <strong>Enter</strong> or click Next to continue."
-              : allPicked
-                ? "All 5 fields selected! Press <strong>Enter</strong> or Check Answer."
-                : "Use <strong>← / →</strong> to pick and <strong>Tab</strong> to move down rows."}
-          </div>
-          <button class="btn btn-primary" id="bvBuildSubmitBtn" ${!bv.checked && !allPicked ? "disabled" : ""}>
-            ${bv.checked ? "Next Word →" : "Check Answer"}
-          </button>
-        </div>
-      </div>
-    `;
-  } else if (bv.subMode === "type") {
-    const item = bv.target;
-    const spec = BACK_VOWEL_SPECS[item.vowel];
-    const r = bv.typeResult;
-    const hasAttempt = bv.typeAttempts > 0;
-    const inputCls = bv.typeSolved
-      ? "typing-input is-ok"
-      : (hasAttempt ? "typing-input is-bad" : "typing-input");
-
-    bodyHtml = `
-      <div class="prompt-card">
-        <span class="no-hint-pill">Back Vowels • Free Recall</span>
-        <p class="exam-instruction">
-          Determine the phonetic symbol (<code>[uː]</code>, <code>[ʊ]</code>, <code>[ɔː]</code>, <code>[ɒ]</code>, or <code>[a:]</code>) and state its <strong>quality</strong> and <strong>quantity</strong>.
-          e.g. <code>car &gt; [a:]: open back unrounded (long)</code>
-        </p>
-        <div class="word-hero-row">
-          <div class="word-hero">${escapeHtml(item.word)}</div>
-          <button type="button" class="speak-btn" id="bvSpeakBtn" title="Hear pronunciation">
-            🔊 Hear
-          </button>
-        </div>
-      </div>
-
+    ${cfg.keys.length && !solved ? `
       <div class="vbuild-quick-keys">
-        <span style="font-size:0.78rem;color:var(--text-dim);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Quick insert:</span>
-        ${BACK_VOWEL_IDS.map(vw => `
-          <button type="button" class="ipa-key vowel-key" style="height:36px;font-size:1rem;" data-bvtype-insert="[${escapeHtml(vw)}]: " ${bv.typeSolved ? "disabled" : ""}>[${escapeHtml(vw)}]</button>
-        `).join("")}
+        ${cfg.keys.map(k => `<button type="button" class="ipa-key vowel-key" data-drill-key="${k}">${k}</button>`).join("")}
       </div>
+    ` : ""}
 
-      <form class="typing-form" id="bvTypeForm" autocomplete="off" style="max-width:820px;">
-        <input
-          id="bvTypeInput"
-          class="${inputCls}"
-          type="text"
-          value="${escapeHtml(bv.typeInput)}"
-          placeholder="e.g. [uː]: close back rounded long"
-          autocomplete="off"
-          autocorrect="off"
-          autocapitalize="off"
-          spellcheck="false"
-          ${bv.typeSolved ? "readonly" : ""}
-        />
-        <button class="btn btn-primary" type="submit" id="bvTypeSubmitBtn">
-          ${bv.typeSolved ? "Next →" : (bv.typeAttempts > 0 ? "Retry" : "Check")}
-        </button>
-        ${!bv.typeSolved && bv.typeAttempts > 0 ? `
-          <button class="btn" type="button" id="bvTypeSkipBtn">Skip →</button>
-        ` : ""}
-      </form>
+    <form class="typing-form" id="drillForm" autocomplete="off">
+      <input id="drillInput" class="${inputCls}" type="text" value="${escapeHtml(d.input)}"
+        placeholder="${cfg.placeholder}" aria-label="Your answer"
+        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ${solved ? "readonly" : ""} />
+      <button class="btn btn-primary" type="submit" id="drillSubmitBtn">${solved ? "Next →" : (r ? "Retry" : "Check")}</button>
+      ${r && !solved ? `<button class="btn" type="button" id="drillSkipBtn">Skip →</button>` : ""}
+    </form>
 
-      ${hasAttempt ? `
-        <div class="feedback-banner ${bv.typeSolved ? "ok" : "bad"}" style="max-width:820px;width:100%;margin:0 auto;">
-          <div>
-            <strong>${bv.typeSolved ? (bv.typeAttempts === 1 ? "Exact match!" : `Got it on attempt #${bv.typeAttempts}!`) : `Not quite (attempt #${bv.typeAttempts}) — Answer:`}</strong>
-            <span class="ipa-inline">${escapeHtml(formatBackVowelAnswer(item))}</span>
-            ${!r.noExtra ? `<div style="font-size:0.82rem;margin-top:4px;opacity:0.9;">Check spelling / extra text: "<code>${escapeHtml(r.leftover)}</code>"</div>` : ""}
-          </div>
-          <div style="font-size:0.82rem;opacity:0.85;">
-            ${bv.typeSolved ? "Press <strong>Enter</strong> for next" : "Retype and press <strong>Enter</strong>"}
-          </div>
-        </div>
-
-        <div class="typing-breakdown five-col">
-          <div class="breakdown-card ${r.symbolOk ? "ok" : "bad"}">
-            <span class="bd-label">Symbol ${r.symbolOk ? "✓" : "✗"}</span>
-            <span class="bd-val" style="font-family:var(--font-ipa);">${escapeHtml(spec.symbol)}</span>
-          </div>
-          <div class="breakdown-card ${r.heightOk ? "ok" : "bad"}">
-            <span class="bd-label">Height ${r.heightOk ? "✓" : "✗"}</span>
-            <span class="bd-val">${escapeHtml(spec.height)}</span>
-          </div>
-          <div class="breakdown-card ${r.backnessOk ? "ok" : "bad"}">
-            <span class="bd-label">Position ${r.backnessOk ? "✓" : "✗"}</span>
-            <span class="bd-val">${escapeHtml(spec.backness)}</span>
-          </div>
-          <div class="breakdown-card ${r.roundingOk ? "ok" : "bad"}">
-            <span class="bd-label">Lips ${r.roundingOk ? "✓" : "✗"}</span>
-            <span class="bd-val">${escapeHtml(spec.rounding)}</span>
-          </div>
-          <div class="breakdown-card ${r.quantityOk ? "ok" : "bad"}">
-            <span class="bd-label">Quantity ${r.quantityOk ? "✓" : "✗"}</span>
-            <span class="bd-val">${escapeHtml(spec.quantity)}</span>
-          </div>
-        </div>
-      ` : `
-        <div style="text-align:center;color:var(--text-dim);font-size:0.84rem;">
-          Type the phonetic symbol, quality (height · back · rounded), and quantity (long / short), then press <strong>Enter</strong>.
-        </div>
-      `}
-    `;
-  } else if (bv.subMode === "listen") {
-    const lr = bv.listenRound;
-    const answered = lr.chosenIdx !== null;
-    const answerOpt = lr.options[lr.answerIdx];
-    const wasOk = lr.chosenIdx === lr.answerIdx;
-
-    bodyHtml = `
-      <div class="prompt-card">
-        <div class="prompt-kicker">Back Vowels — Listen &amp; Pick (/uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:])</div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:6px 0;">
-          <button type="button" class="listen-hero-btn" id="bvListenPlayBtn">
-            🔊 Play Word
-          </button>
-          <button type="button" class="btn btn-sm" id="bvSlowToggleBtn">
-            ${bv.slowSpeech ? "🐢 Speed: Slow" : "⚡ Speed: Normal"}
-          </button>
-        </div>
-        <div style="font-size:0.82rem;color:var(--text-dim);">Press <strong>Space</strong> to replay</div>
-      </div>
-
-      <div class="vowel-choice-grid two-col">
-        ${lr.options.map((opt, idx) => {
-          let cls = `vowel-btn ${backVowelClass(opt.vowel)}-vowel`;
-          if (!answered && idx === bv.focusIdx) {
-            cls += " kbd-focus";
-          } else if (answered) {
-            if (idx === lr.answerIdx) cls += " correct";
-            else if (idx === lr.chosenIdx) cls += " wrong";
-          }
-          return `
-            <button class="${cls}" data-bvlisten-idx="${idx}" ${answered ? "disabled" : ""}>
-              <span class="key-badge">${idx + 1}</span>
-              <span class="vowel-sym" style="font-family:var(--font-ui);font-size:2rem;color:#fff;">${escapeHtml(opt.word)}</span>
-              <span class="vowel-desc">${answered ? `${escapeHtml(opt.ipa)} (${backVowelLabel(opt.vowel)})` : "← → Tab • Enter"}</span>
-            </button>
-          `;
-        }).join("")}
-      </div>
-
-      ${answered ? `
-        <div class="feedback-banner ${wasOk ? "ok" : "bad"}" style="max-width:720px;width:100%;margin:0 auto;">
-          <div>
-            <strong>${wasOk ? "Sharp ear!" : "Close!"}</strong>
-            It was <strong>${escapeHtml(answerOpt.word)}</strong> <span class="ipa-inline">${escapeHtml(answerOpt.ipa)}</span>
-            (${backVowelLabel(answerOpt.vowel)}).
-            <div style="display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:8px;">
-              <button type="button" class="btn btn-sm" data-bvcompare-word="${escapeHtml(lr.pair.long.word)}">🔊 ${escapeHtml(lr.pair.long.word)}</button>
-              <button type="button" class="btn btn-sm" data-bvcompare-word="${escapeHtml(lr.pair.short.word)}">🔊 ${escapeHtml(lr.pair.short.word)}</button>
-            </div>
-          </div>
-          <button class="btn btn-primary btn-sm" id="bvNextBtn">Next →</button>
-        </div>
-      ` : ""}
-    `;
-  } else {
-    const or = bv.oddRound;
-    const answered = or.chosenIdx !== null;
-    const oddOpt = or.options[or.oddIdx];
-    const wasOk = or.chosenIdx === or.oddIdx;
-
-    bodyHtml = `
-      <div class="prompt-card">
-        <div class="prompt-kicker">Odd One Out — /uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]</div>
-        <div style="font-size:1.2rem;font-weight:700;color:#fff;">
-          3 words share the same back vowel. Pick the <strong>1 word</strong> with the different vowel!
+    ${r ? `
+      <div class="feedback-banner ${solved ? "ok" : "bad"}" style="max-width:720px;width:100%;margin:0 auto;">
+        <div>
+          <strong>${solved ? "Correct:" : "Not quite. Answer:"}</strong>
+          <span class="ipa-inline">${escapeHtml(r.expected)}</span>
+          ${cfg.rule ? `<div style="font-size:0.82rem;margin-top:4px;opacity:0.9;">${escapeHtml(cfg.rule(item))}</div>` : ""}
         </div>
       </div>
-
-      <div class="sniper-grid" style="max-width:760px;width:100%;margin:0 auto;">
-        ${or.options.map((opt, idx) => {
-          let cls = "symbol-option";
-          if (!answered && idx === bv.focusIdx) {
-            cls += " kbd-focus";
-          } else if (answered) {
-            if (idx === or.oddIdx) cls += " correct";
-            else if (idx === or.chosenIdx) cls += " wrong";
-          }
-          return `
-            <button class="${cls}" data-bvodd-idx="${idx}" ${answered ? "disabled" : ""}>
-              <span class="key-badge">${idx + 1}</span>
-              <span class="opt-ipa" style="font-family:var(--font-ui);font-size:1.85rem;">${escapeHtml(opt.word)}</span>
-              <span class="opt-sub">${answered ? `${escapeHtml(opt.ipa)} • ${backVowelLabel(opt.vowel)}` : ""}</span>
-            </button>
-          `;
-        }).join("")}
-      </div>
-
-      ${answered ? `
-        <div class="feedback-banner ${wasOk ? "ok" : "bad"}" style="max-width:760px;width:100%;margin:0 auto;">
-          <div>
-            <strong>${wasOk ? "Nailed it!" : "Not quite!"}</strong>
-            <strong>${escapeHtml(oddOpt.word)}</strong> (${escapeHtml(oddOpt.ipa)}) has
-            <strong>/${oddOpt.vowel}/</strong>, while the other three have <strong>/${or.majorityVowel}/</strong>.
-          </div>
-          <button class="btn btn-primary btn-sm" id="bvNextBtn">Next →</button>
-        </div>
-      ` : ""}
-    `;
-  }
-
-  stageEl.innerHTML = `
-    <div class="hud-bar">
-      <div class="hud-stats">
-        <div class="stat-chip"><span class="label">${isDeckMode ? "Word" : "Round"}</span><span class="value">${roundLabel}</span></div>
-        <div class="stat-chip"><span class="label">Score</span><span class="value">${bv.score}</span></div>
-        <div class="stat-chip streak"><span class="label">Streak</span><span class="value">🔥 ${bv.streak}</span></div>
-        <div class="stat-chip"><span class="label">${bv.subMode === "type" ? "1st-Try Acc" : "Accuracy"}</span><span class="value">${accText}</span></div>
-      </div>
-      <div class="hud-actions">
-        <button class="btn btn-sm" id="bvRestartBtn">Restart</button>
-      </div>
-    </div>
-
-    ${subNavHtml}
-    ${bodyHtml}
+    ` : ""}
   `;
 
-  bindBackVowelSubTabs();
+  const inputEl = document.getElementById("drillInput");
+  inputEl.addEventListener("input", e => { d.input = e.target.value; });
+  if (solved) document.getElementById("drillSubmitBtn").focus();
+  else inputEl.focus();
 
-  document.getElementById("bvRestartBtn").addEventListener("click", () => {
-    switchBackVowelSubMode(bv.subMode);
-    sound.playTick();
-  });
-
-  if (bv.subMode === "sort") {
-    stageEl.querySelectorAll("[data-bvowel-pick]").forEach(btn => {
-      btn.addEventListener("click", () => answerBackVowelSort(btn.dataset.bvowelPick));
-    });
-    const speakBtn = document.getElementById("bvSpeakBtn");
-    if (speakBtn) speakBtn.addEventListener("click", () => speakWord(bv.target.word, 0.88, "en-GB"));
-    const nextBtn = document.getElementById("bvNextBtn");
-    if (nextBtn) nextBtn.addEventListener("click", advanceBackVowelDeckCard);
-  } else if (bv.subMode === "build") {
-    stageEl.querySelectorAll("[data-bvbuild-key]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        if (state.backVowels.checked) return;
-        const key = btn.dataset.bvbuildKey;
-        const val = btn.dataset.bvbuildVal;
-        const rowIdx = Number(btn.dataset.bvbuildRow);
-        state.backVowels[key] = val;
-        const nextRow = BACK_BUILD_ROWS.findIndex((r, i) => i > rowIdx && state.backVowels[r.key] === null);
-        state.backVowels.activeRow = nextRow !== -1 ? nextRow : rowIdx;
-        sound.playTick();
-        render();
-      });
-    });
-    const speakBtn = document.getElementById("bvSpeakBtn");
-    if (speakBtn) speakBtn.addEventListener("click", () => speakWord(bv.target.word, 0.88, "en-GB"));
-    const submitBtn = document.getElementById("bvBuildSubmitBtn");
-    if (submitBtn) submitBtn.addEventListener("click", submitBackVowelBuild);
-    const nextBtn = document.getElementById("bvNextBtn");
-    if (nextBtn) nextBtn.addEventListener("click", advanceBackVowelDeckCard);
-  } else if (bv.subMode === "type") {
-    const inputEl = document.getElementById("bvTypeInput");
-    const formEl = document.getElementById("bvTypeForm");
-    if (!bv.typeSolved && inputEl) {
+  stageEl.querySelectorAll("[data-drill-key]").forEach(btn => {
+    btn.addEventListener("mousedown", e => e.preventDefault());
+    btn.addEventListener("click", () => {
+      const start = cfg.replace ? 0 : inputEl.selectionStart;
+      const end = cfg.replace ? inputEl.value.length : inputEl.selectionEnd;
+      inputEl.setRangeText(btn.dataset.drillKey, start, end, "end");
+      d.input = inputEl.value;
       inputEl.focus();
-      const len = inputEl.value.length;
-      inputEl.setSelectionRange(len, len);
-      inputEl.addEventListener("input", e => {
-        state.backVowels.typeInput = e.target.value;
-      });
-    } else if (bv.typeSolved) {
-      const submitBtn = document.getElementById("bvTypeSubmitBtn");
-      if (submitBtn) submitBtn.focus();
-    }
-
-    stageEl.querySelectorAll("[data-bvtype-insert]").forEach(btn => {
-      btn.addEventListener("mousedown", e => e.preventDefault());
-      btn.addEventListener("click", () => {
-        if (!inputEl || state.backVowels.typeSolved) return;
-        const txt = btn.dataset.bvtypeInsert;
-        const start = inputEl.selectionStart ?? inputEl.value.length;
-        const end = inputEl.selectionEnd ?? inputEl.value.length;
-        inputEl.value = inputEl.value.slice(0, start) + txt + inputEl.value.slice(end);
-        state.backVowels.typeInput = inputEl.value;
-        const pos = start + txt.length;
-        inputEl.focus();
-        inputEl.setSelectionRange(pos, pos);
-        sound.playTick();
-      });
-    });
-
-    formEl.addEventListener("submit", e => {
-      e.preventDefault();
-      submitBackVowelTyped(inputEl ? inputEl.value : state.backVowels.typeInput);
-    });
-    const skipBtn = document.getElementById("bvTypeSkipBtn");
-    if (skipBtn) skipBtn.addEventListener("click", advanceBackVowelDeckCard);
-    const speakBtn = document.getElementById("bvSpeakBtn");
-    if (speakBtn) speakBtn.addEventListener("click", () => speakWord(bv.target.word, 0.88, "en-GB"));
-  } else if (bv.subMode === "listen") {
-    const lr = bv.listenRound;
-    const playBtn = document.getElementById("bvListenPlayBtn");
-    if (playBtn) {
-      playBtn.addEventListener("click", () => {
-        speakWord(lr.options[lr.answerIdx].word, bv.slowSpeech ? 0.65 : 0.88, "en-GB");
-      });
-    }
-    const slowBtn = document.getElementById("bvSlowToggleBtn");
-    if (slowBtn) {
-      slowBtn.addEventListener("click", () => {
-        bv.slowSpeech = !bv.slowSpeech;
-        sound.playTick();
-        render();
-      });
-    }
-    stageEl.querySelectorAll("[data-bvlisten-idx]").forEach(btn => {
-      btn.addEventListener("click", () => answerBackVowelListen(Number(btn.dataset.bvlistenIdx)));
-    });
-    stageEl.querySelectorAll("[data-bvcompare-word]").forEach(btn => {
-      btn.addEventListener("click", () => speakWord(btn.dataset.bvcompareWord, bv.slowSpeech ? 0.65 : 0.88, "en-GB"));
-    });
-    const nextBtn = document.getElementById("bvNextBtn");
-    if (nextBtn) {
-      nextBtn.addEventListener("click", () => {
-        nextBackVowelListenRound(true);
-        sound.playTick();
-        render();
-      });
-    }
-  } else {
-    stageEl.querySelectorAll("[data-bvodd-idx]").forEach(btn => {
-      btn.addEventListener("click", () => answerBackVowelOdd(Number(btn.dataset.bvoddIdx)));
-    });
-    const nextBtn = document.getElementById("bvNextBtn");
-    if (nextBtn) {
-      nextBtn.addEventListener("click", () => {
-        nextBackVowelOddRound();
-        sound.playTick();
-        render();
-      });
-    }
-  }
-}
-
-// ============================================================
-// MODE 1: FEATURE FORGE (Symbol -> Place + Manner + Voicing)
-// ============================================================
-function nextForgeRound(isFirst = false) {
-  const prevId = state.forge.target ? state.forge.target.id : null;
-  state.forge.target = pickNextPhoneme(prevId);
-  state.forge.selectedPlace = null;
-  state.forge.selectedManner = null;
-  state.forge.selectedVoicing = null;
-  state.forge.checked = false;
-  state.forge.wasCorrect = false;
-  if (!isFirst) state.forge.round += 1;
-}
-
-function submitForge() {
-  const f = state.forge;
-  if (f.checked) {
-    nextForgeRound();
-    sound.playTick();
-    render();
-    return;
-  }
-  if (!f.selectedPlace || !f.selectedManner || !f.selectedVoicing) return;
-
-  const t = f.target;
-  const placeOk = f.selectedPlace === t.place;
-  const mannerOk = f.selectedManner === t.manner;
-  const voicingOk = f.selectedVoicing === t.voicing;
-  const allOk = placeOk && mannerOk && voicingOk;
-
-  f.checked = true;
-  f.wasCorrect = allOk;
-  recordResult(t.id, allOk);
-
-  if (allOk) {
-    f.streak += 1;
-    f.score += 100 + Math.min(f.streak - 1, 5) * 20;
-    sound.playCorrect(f.streak);
-  } else {
-    f.streak = 0;
-    sound.playWrong();
-  }
-  render();
-}
-
-function renderForge() {
-  const f = state.forge;
-  const t = f.target;
-  const canSubmit = Boolean(f.selectedPlace && f.selectedManner && f.selectedVoicing);
-
-  const statusBadge = (selected, actual) => {
-    if (!f.checked) return "";
-    return selected === actual
-      ? `<span class="selector-status ok">✓ Correct</span>`
-      : `<span class="selector-status bad">✗ Answer: ${escapeHtml(actual)}</span>`;
-  };
-
-  const chipClass = (value, selected, actual, extra = "") => {
-    const cls = ["choice-chip", extra];
-    if (!f.checked) {
-      if (selected === value) cls.push("selected");
-    } else {
-      if (value === actual) cls.push("correct");
-      else if (value === selected && selected !== actual) cls.push("wrong");
-    }
-    return cls.filter(Boolean).join(" ");
-  };
-
-  stageEl.innerHTML = `
-    <div class="hud-bar">
-      <div class="hud-stats">
-        <div class="stat-chip"><span class="label">Round</span><span class="value">${f.round}</span></div>
-        <div class="stat-chip"><span class="label">Score</span><span class="value">${f.score}</span></div>
-        <div class="stat-chip streak"><span class="label">Streak</span><span class="value">🔥 ${f.streak}</span></div>
-      </div>
-      <div class="hud-actions">
-        <button class="btn btn-sm" id="forgeResetSession">Reset Score</button>
-      </div>
-    </div>
-
-    <div class="prompt-card">
-      <div class="prompt-kicker">Forge the 3 Articulatory Features</div>
-      <div class="ipa-hero">${escapeHtml(t.symbol)}</div>
-      ${state.hints ? `<div class="hint-badge">Example: ${renderHighlightedExample(t)}</div>` : ""}
-    </div>
-
-    ${f.checked ? `
-      <div class="feedback-banner ${f.wasCorrect ? "ok" : "bad"}">
-        <div>
-          <strong>${f.wasCorrect ? "Perfect articulation!" : "Not quite — review the highlighted features:"}</strong>
-          <span class="ipa-inline">${escapeHtml(t.symbol)}</span> : ${escapeHtml(formatDescription(t))}
-        </div>
-        <div style="font-size:0.84rem;opacity:0.9">${escapeHtml(t.tip)}</div>
-      </div>
-    ` : ""}
-
-    <div class="forge-grid">
-      <div class="selector-group">
-        <div class="selector-header">
-          <span>1. Place of Articulation</span>
-          ${statusBadge(f.selectedPlace, t.place)}
-        </div>
-        <div class="chip-row">
-          ${PLACES.map(place => `
-            <button
-              class="${chipClass(place, f.selectedPlace, t.place)}"
-              data-forge-place="${escapeHtml(place)}"
-              ${f.checked ? "disabled" : ""}
-            >${escapeHtml(place)}</button>
-          `).join("")}
-        </div>
-      </div>
-
-      <div class="selector-group">
-        <div class="selector-header">
-          <span>2. Manner of Articulation</span>
-          ${statusBadge(f.selectedManner, t.manner)}
-        </div>
-        <div class="chip-row">
-          ${MANNERS.map(manner => `
-            <button
-              class="${chipClass(manner, f.selectedManner, t.manner)}"
-              data-forge-manner="${escapeHtml(manner)}"
-              ${f.checked ? "disabled" : ""}
-            >${escapeHtml(manner)}</button>
-          `).join("")}
-        </div>
-      </div>
-
-      <div class="selector-group">
-        <div class="selector-header">
-          <span>3. Voicing</span>
-          ${statusBadge(f.selectedVoicing, t.voicing)}
-        </div>
-        <div class="chip-row">
-          ${VOICINGS.map(voicing => `
-            <button
-              class="${chipClass(voicing, f.selectedVoicing, t.voicing, voicing === "voiced" ? "voiced-opt" : "voiceless-opt")}"
-              data-forge-voicing="${escapeHtml(voicing)}"
-              ${f.checked ? "disabled" : ""}
-            >${voicing === "voiced" ? "🔊 voiced" : "💨 voiceless"}</button>
-          `).join("")}
-        </div>
-      </div>
-    </div>
-
-    <div class="forge-actions">
-      <div style="color:var(--text-muted);font-size:0.86rem;">
-        ${f.checked
-          ? "Press <strong>Enter</strong> or click Next to continue."
-          : canSubmit
-            ? "Ready! Press <strong>Enter</strong> or Check Answer."
-            : "Select Place, Manner, and Voicing to forge this consonant."}
-      </div>
-      <button class="btn btn-primary" id="forgeSubmitBtn" ${!f.checked && !canSubmit ? "disabled" : ""}>
-        ${f.checked ? "Next Phoneme →" : "Check Answer"}
-      </button>
-    </div>
-  `;
-
-  stageEl.querySelectorAll("[data-forge-place]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      state.forge.selectedPlace = btn.dataset.forgePlace;
       sound.playTick();
-      render();
-    });
-  });
-  stageEl.querySelectorAll("[data-forge-manner]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      state.forge.selectedManner = btn.dataset.forgeManner;
-      sound.playTick();
-      render();
-    });
-  });
-  stageEl.querySelectorAll("[data-forge-voicing]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      state.forge.selectedVoicing = btn.dataset.forgeVoicing;
-      sound.playTick();
-      render();
     });
   });
 
-  document.getElementById("forgeSubmitBtn").addEventListener("click", submitForge);
-  document.getElementById("forgeResetSession").addEventListener("click", () => {
-    state.forge.score = 0;
-    state.forge.streak = 0;
-    state.forge.round = 1;
-    nextForgeRound(true);
-    render();
+  document.getElementById("drillForm").addEventListener("submit", e => {
+    e.preventDefault();
+    submitDrill(cfg, d);
   });
-}
-
-// ============================================================
-// MODE 2: SYMBOL SNIPER (Features -> Symbol)
-// ============================================================
-function nextSniperRound(isFirst = false) {
-  const prevId = state.sniper.target ? state.sniper.target.id : null;
-  const target = pickNextPhoneme(prevId);
-  const distractors = getSmartDistractors(target, 3);
-  state.sniper.target = target;
-  state.sniper.options = shuffle([target, ...distractors]);
-  state.sniper.answeredId = null;
-  if (!isFirst) state.sniper.round += 1;
-}
-
-function chooseSniperOption(id) {
-  const s = state.sniper;
-  if (s.answeredId) return;
-  s.answeredId = id;
-  const ok = id === s.target.id;
-  recordResult(s.target.id, ok);
-
-  if (ok) {
-    s.streak += 1;
-    s.score += 100 + Math.min(s.streak - 1, 6) * 15;
-    sound.playCorrect(s.streak);
-  } else {
-    s.streak = 0;
-    sound.playWrong();
-  }
-  render();
-}
-
-function renderSniper() {
-  const s = state.sniper;
-  const t = s.target;
-  const answered = Boolean(s.answeredId);
-  const wasOk = s.answeredId === t.id;
-  const chosen = s.answeredId ? PHONEME_BY_ID[s.answeredId] : null;
-
-  stageEl.innerHTML = `
-    <div class="hud-bar">
-      <div class="hud-stats">
-        <div class="stat-chip"><span class="label">Round</span><span class="value">${s.round}</span></div>
-        <div class="stat-chip"><span class="label">Score</span><span class="value">${s.score}</span></div>
-        <div class="stat-chip streak"><span class="label">Streak</span><span class="value">🔥 ${s.streak}</span></div>
-      </div>
-      <div class="hud-actions">
-        <button class="btn btn-sm" id="sniperResetBtn">Reset Score</button>
-      </div>
-    </div>
-
-    <div class="prompt-card">
-      <div class="prompt-kicker">Identify the IPA Symbol</div>
-      <div class="feature-hero">
-        <span class="feature-pill place">${escapeHtml(t.place)}</span>
-        <span class="feature-pill manner">${escapeHtml(t.manner)}</span>
-        <span class="feature-pill ${t.voicing}">${escapeHtml(t.voicing)}</span>
-      </div>
-      ${state.hints ? `<div class="hint-badge">Example cue: ${renderHighlightedExample(t)}</div>` : ""}
-    </div>
-
-    <div class="sniper-grid">
-      ${s.options.map((opt, idx) => {
-        let cls = "symbol-option";
-        if (answered) {
-          if (opt.id === t.id) cls += " correct";
-          else if (opt.id === s.answeredId) cls += " wrong";
-        }
-        return `
-          <button class="${cls}" data-sniper-id="${escapeHtml(opt.id)}" ${answered ? "disabled" : ""}>
-            <span class="key-badge">${idx + 1}</span>
-            <span class="opt-ipa">${escapeHtml(opt.symbol)}</span>
-            <span class="opt-sub">${answered ? escapeHtml(formatDescription(opt)) : ""}</span>
-          </button>
-        `;
-      }).join("")}
-    </div>
-
-    ${answered ? `
-      <div class="feedback-banner ${wasOk ? "ok" : "bad"}">
-        <div>
-          ${wasOk
-            ? `<strong>Spot on!</strong> <span class="ipa-inline">${escapeHtml(t.symbol)}</span> is <em>${escapeHtml(formatDescription(t))}</em>.`
-            : `<strong>Close!</strong> You picked <span class="ipa-inline">${escapeHtml(chosen.symbol)}</span> (${escapeHtml(formatDescription(chosen))}). Correct answer: <span class="ipa-inline">${escapeHtml(t.symbol)}</span>.`
-          }
-        </div>
-        <button class="btn btn-primary btn-sm" id="sniperNextBtn">Next →</button>
-      </div>
-    ` : ""}
-  `;
-
-  stageEl.querySelectorAll("[data-sniper-id]").forEach(btn => {
-    btn.addEventListener("click", () => chooseSniperOption(btn.dataset.sniperId));
-  });
-
-  const nextBtn = document.getElementById("sniperNextBtn");
-  if (nextBtn) {
-    nextBtn.addEventListener("click", () => {
-      nextSniperRound();
-      sound.playTick();
-      render();
-    });
-  }
-
-  document.getElementById("sniperResetBtn").addEventListener("click", () => {
-    state.sniper.score = 0;
-    state.sniper.streak = 0;
-    state.sniper.round = 1;
-    nextSniperRound(true);
-    render();
-  });
-}
-
-// ============================================================
-// MODE 3: IPA MATRIX (Interactive 8x7 Articulatory Chart)
-// ============================================================
-function getPhonemeAt(place, manner, voicing) {
-  return PHONEMES.find(
-    p => p.place === place && p.manner === manner && p.voicing === voicing
-  ) || null;
-}
-
-function startMatrixTicker() {
-  if (state.matrix.timerHandle) clearInterval(state.matrix.timerHandle);
-  state.matrix.timerHandle = setInterval(() => {
-    if (state.mode !== "matrix" || state.matrix.finished) return;
-    state.matrix.elapsedSec = Math.floor((Date.now() - state.matrix.startedAt) / 1000);
-    const el = document.getElementById("matrixTimerVal");
-    if (el) el.textContent = formatTime(state.matrix.elapsedSec);
-  }, 500);
-}
-
-function initMatrixGame() {
-  clearTimers();
-  state.matrix.queue = shuffle(PHONEMES.map(p => p.id));
-  state.matrix.placed = {};
-  state.matrix.mistakes = 0;
-  state.matrix.peekLevel = 0;
-  state.matrix.startedAt = Date.now();
-  state.matrix.elapsedSec = 0;
-  state.matrix.finished = false;
-  state.matrix.flashSlot = null;
-  startMatrixTicker();
-}
-
-function handleMatrixSlotClick(place, manner, voicing) {
-  const m = state.matrix;
-  if (m.finished || m.queue.length === 0) return;
-
-  const currentId = m.queue[0];
-  const current = PHONEME_BY_ID[currentId];
-  const slotKey = `${place}|${manner}|${voicing}`;
-
-  const isCorrect =
-    current.place === place &&
-    current.manner === manner &&
-    current.voicing === voicing;
-
-  if (isCorrect) {
-    m.placed[currentId] = true;
-    m.queue.shift();
-    m.peekLevel = 0;
-    m.flashSlot = { key: slotKey, type: "ok" };
-    recordResult(currentId, true);
-
-    if (m.queue.length === 0) {
-      m.finished = true;
-      clearTimers();
-      m.elapsedSec = Math.floor((Date.now() - m.startedAt) / 1000);
-      if (progress.matrixBestSec === null || m.elapsedSec < progress.matrixBestSec) {
-        progress.matrixBestSec = m.elapsedSec;
-        saveProgress();
-      }
-      sound.playVictory();
-    } else {
-      sound.playCorrect(Object.keys(m.placed).length);
-    }
-  } else {
-    m.mistakes += 1;
-    m.flashSlot = { key: slotKey, type: "bad" };
-    recordResult(currentId, false);
-    sound.playWrong();
-  }
-
-  render();
-  setTimeout(() => {
-    if (state.matrix.flashSlot && state.matrix.flashSlot.key === slotKey) {
-      state.matrix.flashSlot = null;
-    }
-  }, 450);
-}
-
-function renderMatrix() {
-  const m = state.matrix;
-  const placedCount = Object.keys(m.placed).length;
-  const current = m.queue.length > 0 ? PHONEME_BY_ID[m.queue[0]] : null;
-
-  let peekText = "";
-  if (current && m.peekLevel > 0) {
-    const clues = [];
-    if (m.peekLevel >= 1) clues.push(`Place: ${current.place}`);
-    if (m.peekLevel >= 2) clues.push(`Manner: ${current.manner}`);
-    if (m.peekLevel >= 3) clues.push(`Voicing: ${current.voicing}`);
-    peekText = clues.join(" • ");
-  }
-
-  stageEl.innerHTML = `
-    <div class="hud-bar">
-      <div class="hud-stats">
-        <div class="stat-chip"><span class="label">Placed</span><span class="value">${placedCount} / ${PHONEMES.length}</span></div>
-        <div class="stat-chip"><span class="label">Mistakes</span><span class="value">${m.mistakes}</span></div>
-        <div class="stat-chip timer"><span class="label">Time</span><span class="value" id="matrixTimerVal">${formatTime(m.elapsedSec)}</span></div>
-        ${progress.matrixBestSec !== null ? `<div class="stat-chip"><span class="label">Best</span><span class="value">${formatTime(progress.matrixBestSec)}</span></div>` : ""}
-      </div>
-      <div class="hud-actions">
-        <button class="btn btn-sm" id="matrixGridToggle" title="Toggle between guided 25 slots or fully open exam grid">
-          ${m.openGrid ? "Grid: Open (Hard)" : "Grid: Guided"}
-        </button>
-        <button class="btn btn-sm" id="matrixRestartBtn">Restart</button>
-      </div>
-    </div>
-
-    ${m.finished ? `
-      <div class="feedback-banner ok">
-        <div>
-          <strong>Chart Complete!</strong> You placed all 25 consonants in <strong>${formatTime(m.elapsedSec)}</strong> with <strong>${m.mistakes}</strong> mistake${m.mistakes === 1 ? "" : "s"}.
-        </div>
-        <button class="btn btn-primary btn-sm" id="matrixPlayAgain">Play Again</button>
-      </div>
-    ` : `
-      <div class="matrix-banner">
-        <div class="matrix-deal">
-          <div class="deal-tile">${escapeHtml(current.symbol)}</div>
-          <div class="deal-meta">
-            <h3>Place <span style="font-family:var(--font-ipa)">${escapeHtml(current.symbol)}</span> on the IPA Chart</h3>
-            <p>
-              ${state.hints ? `Example: ${renderHighlightedExample(current)} • ` : ""}
-              Left slot = <strong style="color:var(--voiceless)">voiceless</strong>, Right slot = <strong style="color:var(--voiced)">voiced</strong>
-            </p>
-            ${peekText ? `<p style="color:#fde68a;margin-top:4px;font-weight:600">Hint: ${escapeHtml(peekText)}</p>` : ""}
-          </div>
-        </div>
-        <button class="btn btn-sm" id="matrixPeekBtn" ${m.peekLevel >= 3 ? "disabled" : ""}>
-          💡 Reveal Clue (${m.peekLevel}/3)
-        </button>
-      </div>
-    `}
-
-    <div class="chart-scroll">
-      <table class="ipa-chart" aria-label="Interactive IPA Consonant Chart">
-        <thead>
-          <tr>
-            <th class="row-head">Manner \\ Place</th>
-            ${PLACES.map(pl => `<th>${escapeHtml(pl)}</th>`).join("")}
-          </tr>
-        </thead>
-        <tbody>
-          ${MANNERS.map(manner => `
-            <tr>
-              <th class="row-head">${escapeHtml(manner)}</th>
-              ${PLACES.map(place => {
-                const vl = getPhonemeAt(place, manner, "voiceless");
-                const vd = getPhonemeAt(place, manner, "voiced");
-                const hasAny = Boolean(vl || vd);
-
-                const renderSlot = (phoneme, voicing) => {
-                  const key = `${place}|${manner}|${voicing}`;
-                  const isPlaced = phoneme && m.placed[phoneme.id];
-                  const isInteractive = !m.finished && (m.openGrid || Boolean(phoneme)) && !isPlaced;
-                  const flash = m.flashSlot && m.flashSlot.key === key
-                    ? (m.flashSlot.type === "ok" ? "flash-ok" : "flash-bad")
-                    : "";
-
-                  if (!phoneme && !m.openGrid) {
-                    return `<button class="slot-btn inactive" tabindex="-1" aria-hidden="true"></button>`;
-                  }
-
-                  if (isPlaced) {
-                    return `
-                      <button class="slot-btn filled ${voicing}-slot ${flash}" disabled title="${escapeHtml(phoneme.symbol)} : ${escapeHtml(formatDescription(phoneme))}">
-                        ${escapeHtml(phoneme.ipa)}
-                      </button>
-                    `;
-                  }
-
-                  return `
-                    <button
-                      class="slot-btn ${voicing}-slot ${flash}"
-                      data-slot-place="${escapeHtml(place)}"
-                      data-slot-manner="${escapeHtml(manner)}"
-                      data-slot-voicing="${escapeHtml(voicing)}"
-                      ${isInteractive ? "" : "disabled"}
-                      title="${escapeHtml(place)} ${escapeHtml(manner)} ${escapeHtml(voicing)}"
-                    >
-                      <span class="slot-tiny">${voicing === "voiceless" ? "VL" : "VD"}</span>
-                    </button>
-                  `;
-                };
-
-                return `
-                  <td>
-                    <div class="chart-cell ${!hasAny && !m.openGrid ? "empty-cell" : ""}">
-                      ${renderSlot(vl, "voiceless")}
-                      ${renderSlot(vd, "voiced")}
-                    </div>
-                  </td>
-                `;
-              }).join("")}
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-
-  stageEl.querySelectorAll("[data-slot-place]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      handleMatrixSlotClick(
-        btn.dataset.slotPlace,
-        btn.dataset.slotManner,
-        btn.dataset.slotVoicing
-      );
-    });
-  });
-
-  document.getElementById("matrixRestartBtn").addEventListener("click", () => {
-    initMatrixGame();
-    sound.playTick();
-    render();
-  });
-
-  const playAgain = document.getElementById("matrixPlayAgain");
-  if (playAgain) {
-    playAgain.addEventListener("click", () => {
-      initMatrixGame();
-      sound.playTick();
-      render();
-    });
-  }
-
-  const peekBtn = document.getElementById("matrixPeekBtn");
-  if (peekBtn) {
-    peekBtn.addEventListener("click", () => {
-      if (state.matrix.peekLevel < 3) {
-        state.matrix.peekLevel += 1;
-        sound.playTick();
-        render();
-      }
-    });
-  }
-
-  document.getElementById("matrixGridToggle").addEventListener("click", () => {
-    state.matrix.openGrid = !state.matrix.openGrid;
-    sound.playTick();
-    render();
-  });
-}
-
-// ============================================================
-// MODE 4: 60s BLITZ (Mixed Rapid-Fire Arcade)
-// ============================================================
-function generateBlitzQuestion() {
-  const types = ["desc_to_symbol", "voicing_twin", "symbol_to_place", "symbol_to_manner", "odd_place"];
-  const kind = types[Math.floor(Math.random() * types.length)];
-
-  if (kind === "voicing_twin") {
-    const paired = PHONEMES.filter(p => p.pair);
-    const target = paired[Math.floor(Math.random() * paired.length)];
-    const partner = PHONEME_BY_ID[target.pair];
-    const distractors = getSmartDistractors(partner, 4).filter(d => d.id !== target.id).slice(0, 3);
-    const opts = shuffle([partner, ...distractors]);
-    return {
-      kicker: "Voicing Twin",
-      promptHtml: `What is the <span class="feature-pill ${partner.voicing}">${partner.voicing}</span> counterpart of <span class="ipa-hero" style="font-size:2.4rem;vertical-align:middle">${escapeHtml(target.symbol)}</span> ?`,
-      options: opts.map(o => ({ label: o.symbol, sub: "", isIpa: true })),
-      correctIndex: opts.findIndex(o => o.id === partner.id),
-      phonemeId: partner.id
-    };
-  }
-
-  if (kind === "symbol_to_place") {
-    const target = pickNextPhoneme();
-    const otherPlaces = shuffle(PLACES.filter(pl => pl !== target.place)).slice(0, 3);
-    const opts = shuffle([target.place, ...otherPlaces]);
-    return {
-      kicker: "Place of Articulation",
-      promptHtml: `<div class="ipa-hero">${escapeHtml(target.symbol)}</div>`,
-      options: opts.map(pl => ({ label: pl, sub: "", isIpa: false })),
-      correctIndex: opts.indexOf(target.place),
-      phonemeId: target.id
-    };
-  }
-
-  if (kind === "symbol_to_manner") {
-    const target = pickNextPhoneme();
-    const otherManners = shuffle(MANNERS.filter(mn => mn !== target.manner)).slice(0, 3);
-    const opts = shuffle([target.manner, ...otherManners]);
-    return {
-      kicker: "Manner of Articulation",
-      promptHtml: `<div class="ipa-hero">${escapeHtml(target.symbol)}</div>`,
-      options: opts.map(mn => ({ label: mn, sub: "", isIpa: false })),
-      correctIndex: opts.indexOf(target.manner),
-      phonemeId: target.id
-    };
-  }
-
-  if (kind === "odd_place") {
-    // Pick a place with at least 3 consonants (Bilabial, Alveolar, Palato-alveolar, Velar)
-    const richPlaces = PLACES.filter(pl => PHONEMES.filter(p => p.place === pl).length >= 3);
-    const place = richPlaces[Math.floor(Math.random() * richPlaces.length)];
-    const samePlace = shuffle(PHONEMES.filter(p => p.place === place)).slice(0, 3);
-    const outsiders = PHONEMES.filter(p => p.place !== place);
-    const oddOne = outsiders[Math.floor(Math.random() * outsiders.length)];
-    const opts = shuffle([...samePlace, oddOne]);
-    return {
-      kicker: "Odd One Out",
-      promptHtml: `Which consonant is <strong>NOT</strong> <span class="feature-pill place">${escapeHtml(place)}</span> ?`,
-      options: opts.map(o => ({ label: o.symbol, sub: "", isIpa: true })),
-      correctIndex: opts.findIndex(o => o.id === oddOne.id),
-      phonemeId: oddOne.id
-    };
-  }
-
-  // Default: desc_to_symbol
-  const target = pickNextPhoneme();
-  const distractors = getSmartDistractors(target, 3);
-  const opts = shuffle([target, ...distractors]);
-  return {
-    kicker: "Symbol Match",
-    promptHtml: `
-      <div class="feature-hero">
-        <span class="feature-pill place">${escapeHtml(target.place)}</span>
-        <span class="feature-pill manner">${escapeHtml(target.manner)}</span>
-        <span class="feature-pill ${target.voicing}">${escapeHtml(target.voicing)}</span>
-      </div>
-    `,
-    options: opts.map(o => ({ label: o.symbol, sub: "", isIpa: true })),
-    correctIndex: opts.findIndex(o => o.id === target.id),
-    phonemeId: target.id
-  };
-}
-
-function startBlitz() {
-  clearTimers();
-  const b = state.blitz;
-  b.phase = "playing";
-  b.timeLeft = 60;
-  b.score = 0;
-  b.streak = 0;
-  b.bestStreak = 0;
-  b.answered = 0;
-  b.correct = 0;
-  b.chosenIndex = null;
-  b.question = generateBlitzQuestion();
-
-  b.timerHandle = setInterval(() => {
-    if (state.mode !== "blitz" || b.phase !== "playing") return;
-    b.timeLeft -= 1;
-    if (b.timeLeft <= 10 && b.timeLeft > 0) {
-      sound.playTickUrgent();
-    }
-    if (b.timeLeft <= 0) {
-      b.timeLeft = 0;
-      b.phase = "over";
-      clearTimers();
-      if (b.score > progress.blitzBest) {
-        progress.blitzBest = b.score;
-        saveProgress();
-      }
-      sound.playVictory();
-      render();
-      return;
-    }
-    const timerVal = document.getElementById("blitzTimerVal");
-    const timerChip = document.getElementById("blitzTimerChip");
-    const fill = document.getElementById("blitzProgressFill");
-    if (timerVal) timerVal.textContent = `${b.timeLeft}s`;
-    if (timerChip) timerChip.classList.toggle("urgent", b.timeLeft <= 10);
-    if (fill) {
-      fill.style.width = `${(b.timeLeft / 60) * 100}%`;
-      fill.classList.toggle("urgent", b.timeLeft <= 10);
-    }
-  }, 1000);
-
-  sound.playTick();
-  render();
-}
-
-function answerBlitz(index) {
-  const b = state.blitz;
-  if (b.phase !== "playing" || b.chosenIndex !== null) return;
-  b.chosenIndex = index;
-  b.answered += 1;
-
-  const ok = index === b.question.correctIndex;
-  recordResult(b.question.phonemeId, ok);
-
-  if (ok) {
-    b.correct += 1;
-    b.streak += 1;
-    b.bestStreak = Math.max(b.bestStreak, b.streak);
-    const mult = Math.min(4, 1 + Math.floor(b.streak / 3));
-    b.score += 100 * mult;
-    sound.playCorrect(b.streak);
-  } else {
-    b.streak = 0;
-    sound.playWrong();
-  }
-  render();
-
-  b.advanceHandle = setTimeout(() => {
-    if (state.mode === "blitz" && b.phase === "playing") {
-      b.chosenIndex = null;
-      b.question = generateBlitzQuestion();
-      render();
-    }
-  }, ok ? 380 : 820);
-}
-
-function renderBlitz() {
-  const b = state.blitz;
-
-  if (b.phase === "ready") {
-    stageEl.innerHTML = `
-      <div class="blitz-start-panel">
-        <div class="ipa-hero">⚡ 60s Blitz</div>
-        <h2 style="font-size:1.35rem;">Mixed Articulatory Arcade Challenge</h2>
-        <p style="max-width:540px;color:var(--text-muted);">
-          60 seconds of rapid-fire Symbol Matching, Voicing Twins, Place &amp; Manner identification, and Odd-One-Out rounds. Chain combos for up to <strong>4×</strong> multiplier!
-        </p>
-        ${progress.blitzBest > 0 ? `<div class="stat-chip streak"><span class="label">High Score</span><span class="value">${progress.blitzBest}</span></div>` : ""}
-        <button class="btn btn-primary" id="blitzStartBtn" style="padding:13px 28px;font-size:1rem;">Start 60s Blitz</button>
-      </div>
-    `;
-    document.getElementById("blitzStartBtn").addEventListener("click", startBlitz);
-    return;
-  }
-
-  if (b.phase === "over") {
-    const acc = b.answered > 0 ? Math.round((b.correct / b.answered) * 100) : 0;
-    stageEl.innerHTML = `
-      <div class="summary-panel">
-        <div class="prompt-kicker">Time's Up!</div>
-        <div class="summary-score">${b.score}</div>
-        <div class="summary-grid">
-          <div class="stat-chip"><span class="label">Accuracy</span><span class="value">${acc}%</span></div>
-          <div class="stat-chip"><span class="label">Correct</span><span class="value">${b.correct} / ${b.answered}</span></div>
-          <div class="stat-chip streak"><span class="label">Best Streak</span><span class="value">🔥 ${b.bestStreak}</span></div>
-          <div class="stat-chip"><span class="label">All-Time Best</span><span class="value">${progress.blitzBest}</span></div>
-        </div>
-        <button class="btn btn-primary" id="blitzReplayBtn" style="margin-top:8px;">Play Another 60s Round</button>
-      </div>
-    `;
-    document.getElementById("blitzReplayBtn").addEventListener("click", startBlitz);
-    return;
-  }
-
-  const q = b.question;
-  const mult = Math.min(4, 1 + Math.floor(b.streak / 3));
-  const answered = b.chosenIndex !== null;
-
-  stageEl.innerHTML = `
-    <div class="hud-bar">
-      <div class="hud-stats">
-        <div class="stat-chip timer ${b.timeLeft <= 10 ? "urgent" : ""}" id="blitzTimerChip">
-          <span class="label">Time</span><span class="value" id="blitzTimerVal">${b.timeLeft}s</span>
-        </div>
-        <div class="stat-chip"><span class="label">Score</span><span class="value">${b.score}</span></div>
-        <div class="stat-chip streak"><span class="label">Streak</span><span class="value">🔥 ${b.streak} (${mult}×)</span></div>
-      </div>
-      <div class="hud-actions">
-        <button class="btn btn-sm" id="blitzStopBtn">End Run</button>
-      </div>
-    </div>
-
-    <div class="blitz-progress-track">
-      <div class="blitz-progress-fill ${b.timeLeft <= 10 ? "urgent" : ""}" id="blitzProgressFill" style="width:${(b.timeLeft / 60) * 100}%"></div>
-    </div>
-
-    <div class="prompt-card">
-      <div class="prompt-kicker">${escapeHtml(q.kicker)}</div>
-      <div style="font-size:1.35rem;font-weight:700;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;">
-        ${q.promptHtml}
-      </div>
-    </div>
-
-    <div class="sniper-grid">
-      ${q.options.map((opt, idx) => {
-        let cls = "symbol-option";
-        if (answered) {
-          if (idx === q.correctIndex) cls += " correct";
-          else if (idx === b.chosenIndex) cls += " wrong";
-        }
-        return `
-          <button class="${cls}" data-blitz-idx="${idx}" ${answered ? "disabled" : ""}>
-            <span class="key-badge">${idx + 1}</span>
-            <span class="opt-ipa" style="${opt.isIpa ? "" : "font-family:var(--font-ui);font-size:1.35rem;"}">${escapeHtml(opt.label)}</span>
-          </button>
-        `;
-      }).join("")}
-    </div>
-  `;
-
-  stageEl.querySelectorAll("[data-blitz-idx]").forEach(btn => {
-    btn.addEventListener("click", () => answerBlitz(Number(btn.dataset.blitzIdx)));
-  });
-
-  document.getElementById("blitzStopBtn").addEventListener("click", () => {
-    clearTimers();
-    state.blitz.phase = "ready";
-    render();
-  });
-}
-
-// ============================================================
-// MODE 5: STUDY LAB (Full Reference Chart + Mastery Inspector)
-// ============================================================
-function renderStudy() {
-  const sel = PHONEME_BY_ID[state.study.selectedId] || PHONEMES[0];
-  const stat = getStat(sel.id);
-  const acc = stat.attempts > 0 ? Math.round((stat.correct / stat.attempts) * 100) : null;
-  const partner = sel.pair ? PHONEME_BY_ID[sel.pair] : null;
-
-  const listPhonemes = [...PHONEMES];
-  if (state.study.sortMode === "weakest") {
-    listPhonemes.sort((a, b) => masteryRatio(a.id) - masteryRatio(b.id));
-  }
-
-  stageEl.innerHTML = `
-    <div class="hud-bar">
-      <div class="hud-stats">
-        <div class="stat-chip"><span class="label">Total Consonants</span><span class="value">${PHONEMES.length}</span></div>
-        <div class="stat-chip"><span class="label">Mastered</span><span class="value">${PHONEMES.filter(p => isMastered(p.id)).length} / ${PHONEMES.length}</span></div>
-      </div>
-      <div class="hud-actions">
-        <button class="btn btn-sm" id="studySortBtn">
-          Sort: ${state.study.sortMode === "weakest" ? "Weakest First" : "Original Order"}
-        </button>
-        <button class="btn btn-sm" id="resetProgressBtn">Reset Mastery</button>
-      </div>
-    </div>
-
-    <div class="inspector-card">
-      <div class="inspector-symbol ${sel.voicing}">${escapeHtml(sel.symbol)}</div>
-      <div class="inspector-body">
-        <h3>${escapeHtml(sel.place)} • ${escapeHtml(sel.manner)} • ${escapeHtml(sel.voicing)}</h3>
-        <div class="verbatim">${escapeHtml(sel.symbol)} : ${escapeHtml(formatDescription(sel))}</div>
-        <p class="tip">Example: ${renderHighlightedExample(sel)} — ${escapeHtml(sel.tip)}</p>
-      </div>
-      <div class="inspector-meta">
-        <div class="stat-chip">
-          <span class="label">Accuracy</span>
-          <span class="value">${acc === null ? "—" : `${acc}% (${stat.correct}/${stat.attempts})`}</span>
-        </div>
-        ${partner
-          ? `<button class="btn btn-sm" id="jumpPartnerBtn">Voicing Twin: ${escapeHtml(partner.symbol)}</button>`
-          : `<span style="font-size:0.78rem;color:var(--text-dim);">No voicing pair</span>`
-        }
-      </div>
-    </div>
-
-    <div class="chart-scroll">
-      <table class="ipa-chart" aria-label="Study Lab IPA Chart">
-        <thead>
-          <tr>
-            <th class="row-head">Manner \\ Place</th>
-            ${PLACES.map(pl => `<th>${escapeHtml(pl)}</th>`).join("")}
-          </tr>
-        </thead>
-        <tbody>
-          ${MANNERS.map(manner => `
-            <tr>
-              <th class="row-head">${escapeHtml(manner)}</th>
-              ${PLACES.map(place => {
-                const vl = getPhonemeAt(place, manner, "voiceless");
-                const vd = getPhonemeAt(place, manner, "voiced");
-
-                const renderStudySlot = (p, voicing) => {
-                  if (!p) return `<button class="slot-btn inactive" tabindex="-1" aria-hidden="true"></button>`;
-                  const pct = Math.round(masteryRatio(p.id) * 100);
-                  const isSel = p.id === sel.id;
-                  return `
-                    <button
-                      class="slot-btn filled ${voicing}-slot ${isSel ? "selected-inspect" : ""}"
-                      data-study-id="${escapeHtml(p.id)}"
-                      title="${escapeHtml(p.symbol)} : ${escapeHtml(formatDescription(p))}"
-                    >
-                      <span>${escapeHtml(p.ipa)}</span>
-                      <span class="mastery-bar-mini"><span style="width:${pct}%"></span></span>
-                    </button>
-                  `;
-                };
-
-                return `
-                  <td>
-                    <div class="chart-cell ${!vl && !vd ? "empty-cell" : ""}">
-                      ${renderStudySlot(vl, "voiceless")}
-                      ${renderStudySlot(vd, "voiced")}
-                    </div>
-                  </td>
-                `;
-              }).join("")}
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    </div>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:8px;margin-top:4px;">
-      ${listPhonemes.map(p => {
-        const pct = Math.round(masteryRatio(p.id) * 100);
-        const active = p.id === sel.id;
-        return `
-          <button
-            class="choice-chip ${active ? "selected" : ""}"
-            data-study-id="${escapeHtml(p.id)}"
-            style="display:flex;align-items:center;justify-content:space-between;text-align:left;padding:9px 12px;gap:10px;"
-          >
-            <span>
-              <strong style="font-family:var(--font-ipa);font-size:1.05rem;margin-right:6px;color:${p.voicing === "voiced" ? "#99f6e4" : "#fed7aa"}">${escapeHtml(p.symbol)}</strong>
-              <span style="font-size:0.8rem;color:var(--text-muted)">${escapeHtml(formatDescription(p))}</span>
-            </span>
-            <span style="font-family:var(--font-mono);font-size:0.74rem;color:${isMastered(p.id) ? "var(--ok)" : "var(--text-dim)"}">${pct}%</span>
-          </button>
-        `;
-      }).join("")}
-    </div>
-  `;
-
-  stageEl.querySelectorAll("[data-study-id]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      state.study.selectedId = btn.dataset.studyId;
-      sound.playTick();
-      render();
-    });
-  });
-
-  const jumpBtn = document.getElementById("jumpPartnerBtn");
-  if (jumpBtn && partner) {
-    jumpBtn.addEventListener("click", () => {
-      state.study.selectedId = partner.id;
-      sound.playTick();
-      render();
-    });
-  }
-
-  document.getElementById("studySortBtn").addEventListener("click", () => {
-    state.study.sortMode = state.study.sortMode === "default" ? "weakest" : "default";
-    sound.playTick();
-    render();
-  });
-
-  document.getElementById("resetProgressBtn").addEventListener("click", () => {
-    if (confirm("Reset all phoneme mastery stats and high scores?")) {
-      progress.stats = {};
-      progress.blitzBest = 0;
-      progress.matrixBestSec = null;
-      saveProgress();
-      updateGlobalMasteryUI();
-      render();
-    }
-  });
+  document.getElementById("drillRestartBtn").addEventListener("click", () => restart());
+  const skipBtn = document.getElementById("drillSkipBtn");
+  if (skipBtn) skipBtn.addEventListener("click", () => nextDrillItem(d));
+  const speakBtn = document.getElementById("drillSpeakBtn");
+  if (speakBtn) speakBtn.addEventListener("click", () => speakWord(cfg.speak(item), 0.88, "en-GB"));
 }
 
 // ============================================================
 // MAIN RENDER & EVENT WIRING
 // ============================================================
 function render() {
-  if (state.mode === "exam") renderExam();
-  else if (state.mode === "typing") renderTyping();
+  if (DRILLS[state.mode]) renderDrill();
+  else if (state.mode === "exam") renderExam();
   else if (state.mode === "transcribe") renderTranscribe();
   else if (state.mode === "vowels") renderVowels();
-  else if (state.mode === "backVowels") renderBackVowels();
-  else if (state.mode === "forge") renderForge();
-  else if (state.mode === "sniper") renderSniper();
-  else if (state.mode === "matrix") renderMatrix();
-  else if (state.mode === "blitz") renderBlitz();
-  else if (state.mode === "study") renderStudy();
+
 }
 
 modeTabs.forEach(tab => {
@@ -5462,13 +3486,6 @@ hintsToggleBtn.addEventListener("click", () => {
   render();
 });
 
-weakestToggleBtn.addEventListener("click", () => {
-  state.smartDrill = !state.smartDrill;
-  localStorage.setItem("phoneme_smart", String(state.smartDrill));
-  sound.playTick();
-  syncTopbarControls();
-});
-
 muteBtn.addEventListener("click", () => {
   sound.toggleMute();
   syncTopbarControls();
@@ -5476,19 +3493,6 @@ muteBtn.addEventListener("click", () => {
 
 // Keyboard shortcuts
 window.addEventListener("keydown", e => {
-  if (
-    state.mode === "typing" &&
-    e.key === "Enter" &&
-    (state.typing.solved || state.typing.revealed) &&
-    !state.typing.finished
-  ) {
-    if (e.target && e.target.id !== "typingSubmitBtn") {
-      e.preventDefault();
-      advanceTypingCard();
-    }
-    return;
-  }
-
   if (
     state.mode === "transcribe" &&
     e.key === "Enter" &&
@@ -5515,22 +3519,6 @@ window.addEventListener("keydown", e => {
     }
     return;
   }
-
-  if (
-    state.mode === "backVowels" &&
-    state.backVowels.subMode === "type" &&
-    e.key === "Enter" &&
-    state.backVowels.typeSolved &&
-    !state.backVowels.finished
-  ) {
-    if (e.target && e.target.id !== "bvTypeSubmitBtn") {
-      e.preventDefault();
-      advanceBackVowelDeckCard();
-    }
-    return;
-  }
-
-  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
 
   if (state.mode === "vowels") {
     const v = state.vowels;
@@ -5565,30 +3553,32 @@ window.addEventListener("keydown", e => {
           submitVowelBuild();
         } else if (e.key === " " && v.target) {
           e.preventDefault();
-          speakWord(v.target.word);
+          speakAnyVowelWord(v.target);
         }
       } else if (e.key === "Enter") {
         e.preventDefault();
         advanceVowelDeckCard();
       } else if (e.key === " " && v.target) {
         e.preventDefault();
-        speakWord(v.target.word);
+        speakAnyVowelWord(v.target);
       }
     } else if (v.subMode === "listen" && v.listenRound) {
       const lr = v.listenRound;
+      const optCount = lr.options.length;
       if (e.key === " ") {
         e.preventDefault();
-        speakWord(lr.options[lr.answerIdx].word, v.slowSpeech ? 0.65 : 0.88);
+        speakWord(lr.options[lr.answerIdx].word, v.slowSpeech ? 0.65 : 0.88, lr.lang);
       } else if (lr.chosenIdx === null) {
         if (e.key === "ArrowRight" || (e.key === "Tab" && !e.shiftKey)) {
-          moveFocus(1, 4);
+          moveFocus(1, optCount);
         } else if (e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey)) {
-          moveFocus(-1, 4);
+          moveFocus(-1, optCount);
         } else if (e.key === "Enter") {
           e.preventDefault();
           answerVowelListen(v.focusIdx);
         } else if (["1", "2", "3", "4"].includes(e.key)) {
-          answerVowelListen(Number(e.key) - 1);
+          const idx = Number(e.key) - 1;
+          if (idx < optCount) answerVowelListen(idx);
         }
       } else if (e.key === "Enter") {
         e.preventDefault();
@@ -5623,152 +3613,6 @@ window.addEventListener("keydown", e => {
     return;
   }
 
-  if (state.mode === "backVowels") {
-    const bv = state.backVowels;
-    const moveFocus = (delta, count) => {
-      e.preventDefault();
-      bv.focusIdx = (bv.focusIdx + delta + count) % count;
-      sound.playTick();
-      render();
-    };
-
-    if (bv.subMode === "sort" && !bv.finished) {
-      if (bv.chosen === null) {
-        if (e.key === "ArrowRight" || (e.key === "Tab" && !e.shiftKey)) {
-          moveFocus(1, 5);
-        } else if (e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey)) {
-          moveFocus(-1, 5);
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          answerBackVowelSort(BACK_VOWEL_IDS[bv.focusIdx] || "uː");
-        } else if (e.key === "1") {
-          answerBackVowelSort("uː");
-        } else if (e.key === "2") {
-          answerBackVowelSort("ʊ");
-        } else if (e.key === "3") {
-          answerBackVowelSort("ɔː");
-        } else if (e.key === "4") {
-          answerBackVowelSort("ɒ");
-        } else if (e.key === "5") {
-          answerBackVowelSort("a:");
-        } else if (e.key === " " && bv.target) {
-          e.preventDefault();
-          speakWord(bv.target.word, 0.88, "en-GB");
-        }
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        advanceBackVowelDeckCard();
-      } else if (e.key === " " && bv.target) {
-        e.preventDefault();
-        speakWord(bv.target.word, 0.88, "en-GB");
-      }
-    } else if (bv.subMode === "build" && !bv.finished) {
-      if (!bv.checked) {
-        const row = BACK_BUILD_ROWS[bv.activeRow] || BACK_BUILD_ROWS[0];
-        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-          e.preventDefault();
-          const curIdx = row.options.indexOf(bv[row.key]);
-          const delta = e.key === "ArrowRight" ? 1 : -1;
-          const nextIdx = curIdx === -1
-            ? (delta > 0 ? 0 : row.options.length - 1)
-            : (curIdx + delta + row.options.length) % row.options.length;
-          bv[row.key] = row.options[nextIdx];
-          sound.playTick();
-          render();
-        } else if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp") {
-          e.preventDefault();
-          const dir = (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey)) ? -1 : 1;
-          bv.activeRow = (bv.activeRow + dir + BACK_BUILD_ROWS.length) % BACK_BUILD_ROWS.length;
-          sound.playTick();
-          render();
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          submitBackVowelBuild();
-        } else if (e.key === " " && bv.target) {
-          e.preventDefault();
-          speakWord(bv.target.word, 0.88, "en-GB");
-        }
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        advanceBackVowelDeckCard();
-      } else if (e.key === " " && bv.target) {
-        e.preventDefault();
-        speakWord(bv.target.word, 0.88, "en-GB");
-      }
-    } else if (bv.subMode === "listen" && bv.listenRound) {
-      const lr = bv.listenRound;
-      if (e.key === " ") {
-        e.preventDefault();
-        speakWord(lr.options[lr.answerIdx].word, bv.slowSpeech ? 0.65 : 0.88, "en-GB");
-      } else if (lr.chosenIdx === null) {
-        if (e.key === "ArrowRight" || (e.key === "Tab" && !e.shiftKey)) {
-          moveFocus(1, 2);
-        } else if (e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey)) {
-          moveFocus(-1, 2);
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          answerBackVowelListen(bv.focusIdx);
-        } else if (["1", "2"].includes(e.key)) {
-          answerBackVowelListen(Number(e.key) - 1);
-        }
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        nextBackVowelListenRound(true);
-        sound.playTick();
-        render();
-      }
-    } else if (bv.subMode === "odd" && bv.oddRound) {
-      const or = bv.oddRound;
-      if (or.chosenIdx === null) {
-        if (e.key === "ArrowRight" || (e.key === "Tab" && !e.shiftKey)) {
-          moveFocus(1, 4);
-        } else if (e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey)) {
-          moveFocus(-1, 4);
-        } else if (e.key === "ArrowDown") {
-          moveFocus(2, 4);
-        } else if (e.key === "ArrowUp") {
-          moveFocus(-2, 4);
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          answerBackVowelOdd(bv.focusIdx);
-        } else if (["1", "2", "3", "4"].includes(e.key)) {
-          answerBackVowelOdd(Number(e.key) - 1);
-        }
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        nextBackVowelOddRound();
-        sound.playTick();
-        render();
-      }
-    }
-    return;
-  }
-
-  if (state.mode === "forge" && e.key === "Enter") {
-    e.preventDefault();
-    submitForge();
-    return;
-  }
-
-  if (state.mode === "sniper") {
-    if (["1", "2", "3", "4"].includes(e.key) && !state.sniper.answeredId) {
-      const idx = Number(e.key) - 1;
-      const opt = state.sniper.options[idx];
-      if (opt) chooseSniperOption(opt.id);
-    } else if (e.key === "Enter" && state.sniper.answeredId) {
-      e.preventDefault();
-      nextSniperRound();
-      sound.playTick();
-      render();
-    }
-    return;
-  }
-
-  if (state.mode === "blitz" && state.blitz.phase === "playing") {
-    if (["1", "2", "3", "4"].includes(e.key)) {
-      answerBlitz(Number(e.key) - 1);
-    }
-  }
 });
 
 // Boot

@@ -25,16 +25,6 @@
       </div>
 
       <div class="topbar-controls">
-        <a class="icon-toggle" href="./front-vowels.html" style="text-decoration:none;" title="Open dedicated Front Vowels page">
-          <span class="toggle-icon">📄</span>
-          <span class="toggle-label"><strong>Front Vowels</strong></span>
-        </a>
-
-        <a class="icon-toggle" href="./back-vowels.html" style="text-decoration:none;" title="Open step-by-step Back Vowels page">
-          <span class="toggle-icon">🪜</span>
-          <span class="toggle-label"><strong>Back Vowels</strong></span>
-        </a>
-
         <div class="mastery-pill" id="globalMasteryPill" title="Phonemes mastered across all modes">
           <span class="mastery-dot"></span>
           <span id="globalMasteryText">0 / 25 Mastered</span>
@@ -43,11 +33,6 @@
         <button class="icon-toggle" id="hintsToggleBtn" type="button" title="Toggle example word hints">
           <span class="toggle-icon">💡</span>
           <span class="toggle-label">Hints: <strong id="hintsStateLabel">ON</strong></span>
-        </button>
-
-        <button class="icon-toggle" id="weakestToggleBtn" type="button" title="Prioritize phonemes you miss most">
-          <span class="toggle-icon">🎯</span>
-          <span class="toggle-label">Smart Drill: <strong id="weakestStateLabel">ON</strong></span>
         </button>
 
         <button class="icon-btn" id="muteBtn" type="button" aria-label="Toggle sound" title="Toggle sound effects">
@@ -66,14 +51,6 @@
         </span>
       </button>
 
-      <button class="mode-tab" data-mode="typing" role="tab" aria-selected="false">
-        <span class="tab-icon">⌨️</span>
-        <span class="tab-copy">
-          <strong>Type Exam</strong>
-          <small>No-Hint Free Recall</small>
-        </span>
-      </button>
-
       <button class="mode-tab" data-mode="transcribe" role="tab" aria-selected="false">
         <span class="tab-icon">🗣️</span>
         <span class="tab-copy">
@@ -85,58 +62,43 @@
       <button class="mode-tab" data-mode="vowels" role="tab" aria-selected="false">
         <span class="tab-icon">🔤</span>
         <span class="tab-copy">
-          <strong>/i:/ · /i/ · /e/ · /æ/</strong>
-          <small>4 Front Vowels</small>
+          <strong>All 12 Vowels</strong>
+          <small>Front · Back · Central</small>
         </span>
       </button>
 
-      <button class="mode-tab" data-mode="backVowels" role="tab" aria-selected="false">
-        <span class="tab-icon">🔊</span>
+      <button class="mode-tab" data-mode="endings" role="tab" aria-selected="false">
+        <span class="tab-icon">🔚</span>
         <span class="tab-copy">
-          <strong>/uː/ · /ʊ/ · /ɔː/ · /ɒ/ · [a:]</strong>
-          <small>5 Back Vowels</small>
+          <strong>Verb Endings</strong>
+          <small>Exercise 4</small>
         </span>
       </button>
 
-      <button class="mode-tab" data-mode="forge" role="tab" aria-selected="false">
-        <span class="tab-icon">⚒️</span>
+      <button class="mode-tab" data-mode="syllables" role="tab" aria-selected="false">
+        <span class="tab-icon">✂️</span>
         <span class="tab-copy">
-          <strong>Feature Forge</strong>
-          <small>Symbol → Features</small>
+          <strong>Syllables</strong>
+          <small>Exercise 5</small>
         </span>
       </button>
 
-      <button class="mode-tab" data-mode="sniper" role="tab" aria-selected="false">
-        <span class="tab-icon">🎯</span>
+      <button class="mode-tab" data-mode="stress" role="tab" aria-selected="false">
+        <span class="tab-icon">📢</span>
         <span class="tab-copy">
-          <strong>Symbol Sniper</strong>
-          <small>Features → Symbol</small>
+          <strong>Word Stress</strong>
+          <small>Exercise 6</small>
         </span>
       </button>
 
-      <button class="mode-tab" data-mode="matrix" role="tab" aria-selected="false">
-        <span class="tab-icon">🧩</span>
+      <button class="mode-tab" data-mode="intonation" role="tab" aria-selected="false">
+        <span class="tab-icon">🎵</span>
         <span class="tab-copy">
-          <strong>IPA Matrix</strong>
-          <small>Build the 8×7 Chart</small>
+          <strong>Intonation</strong>
+          <small>Exercise 7</small>
         </span>
       </button>
 
-      <button class="mode-tab" data-mode="blitz" role="tab" aria-selected="false">
-        <span class="tab-icon">⚡</span>
-        <span class="tab-copy">
-          <strong>60s Blitz</strong>
-          <small>Mixed Arcade Rush</small>
-        </span>
-      </button>
-
-      <button class="mode-tab" data-mode="study" role="tab" aria-selected="false">
-        <span class="tab-icon">📖</span>
-        <span class="tab-copy">
-          <strong>Study Lab</strong>
-          <small>Chart &amp; Progress</small>
-        </span>
-      </button>
     </nav>
 
     <!-- Main Stage -->
@@ -145,8 +107,8 @@
     <!-- Footer Legend -->
     <footer class="footer-bar">
       <div class="legend-group">
-        <span class="legend-chip voiceless"><span class="swatch"></span> Voiceless (left in chart)</span>
-        <span class="legend-chip voiced"><span class="swatch"></span> Voiced (right in chart)</span>
+        <span class="legend-chip voiceless"><span class="swatch"></span> Voiceless</span>
+        <span class="legend-chip voiced"><span class="swatch"></span> Voiced</span>
       </div>
       <div class="kbd-hint" id="kbdHint">Shortcuts: 1–4 choose • Enter next/submit</div>
     </footer>
